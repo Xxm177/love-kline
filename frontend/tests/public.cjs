@@ -30,9 +30,10 @@ function staticPage(req, res) {
   }
 }
 
-async function check(browser, url, mobile) {
+async function check(browser, url, mobile, wechat=false) {
   const context = await browser.newContext({
     viewport: mobile ? {width:375,height:812} : {width:1366,height:820},
+    userAgent: mobile ? 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0 Mobile Safari/537.36'+(wechat?' MicroMessenger/8.0':'') : undefined,
     isMobile:mobile, hasTouch:mobile, reducedMotion:'reduce', serviceWorkers:'block',
   })
   const failures = []
@@ -55,14 +56,25 @@ async function check(browser, url, mobile) {
     })
     const page = await context.newPage()
     await page.addInitScript(() => {
-      Object.defineProperty(navigator,'clipboard',{value:{
+      Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
         writeText:async value=>{window.copied=value},
       }})
+      Object.defineProperty(navigator,'share',{value:async options=>{window.shared=options}})
     })
     page.setDefaultTimeout(8000)
     page.on('pageerror', error => failures.push(error.message))
     const click = name => page.getByRole('button',{name,exact:true}).click()
     const field = page.locator('#talk')
+    async function deniedCopy(name,expected) {
+      await page.evaluate(()=>{
+        window.originalWrite=navigator.clipboard.writeText
+        navigator.clipboard.writeText=async()=>{throw new DOMException('denied','NotAllowedError')}
+      })
+      await click(name)
+      const selected=await page.locator('dialog .copy-field').evaluate(el=>[document.activeElement===el,el.value.slice(el.selectionStart,el.selectionEnd)])
+      assert.deepEqual(selected,[true,expected])
+      await page.evaluate(()=>{navigator.clipboard.writeText=window.originalWrite})
+    }
     const start = async () => {
       await click('生成心动曲线')
       await page.locator('.moods').waitFor()
@@ -123,21 +135,32 @@ async function check(browser, url, mobile) {
     await click('邀请朋友')
     await click('复制体验链接')
     assert.equal(await page.evaluate(()=>window.copied),url)
+    assert.equal(await page.evaluate(()=>window.shared),undefined)
+    await deniedCopy('复制体验链接',url)
+    await click('系统分享链接')
+    assert.deepEqual(await page.evaluate(()=>window.shared),{url})
     await click('关闭')
     await click('给点反馈')
     await click('挺有趣')
     await click('分享卡片')
     await click('复制反馈')
     assert.equal(await page.evaluate(()=>window.copied),'心动曲线体验反馈 · 挺有趣 · 希望改进分享卡片')
+    await deniedCopy('复制反馈','心动曲线体验反馈 · 挺有趣 · 希望改进分享卡片')
     await click('关闭')
     await checkState()
-    const [download] = await Promise.all([page.waitForEvent('download'), click('保存心动卡片')])
-    assert.match(download.suggestedFilename(), /\.png$/i)
-    const chunks = []
-    for await (const chunk of await download.createReadStream()) chunks.push(chunk)
-    const png = Buffer.concat(chunks)
-    assert.equal(png.subarray(0,8).toString('hex'), '89504e470d0a1a0a')
-    assert.ok(png.length > 1024 && png.readUInt32BE(16) > 300 && png.readUInt32BE(20) > 300)
+    if (wechat) {
+      await click('保存心动卡片')
+      assert.ok(await page.locator('.card-preview').evaluate(async el=>{await el.decode();return el.naturalWidth>300 && el.naturalHeight>300}))
+      await click('关闭')
+    } else {
+      const [download] = await Promise.all([page.waitForEvent('download'), click('保存心动卡片')])
+      assert.match(download.suggestedFilename(), /\.png$/i)
+      const chunks = []
+      for await (const chunk of await download.createReadStream()) chunks.push(chunk)
+      const png = Buffer.concat(chunks)
+      assert.equal(png.subarray(0,8).toString('hex'), '89504e470d0a1a0a')
+      assert.ok(png.length > 1024 && png.readUInt32BE(16) > 300 && png.readUInt32BE(20) > 300)
+    }
     await clear()
 
     await upload('first.txt','甲：旧文件内容')
@@ -149,7 +172,7 @@ async function check(browser, url, mobile) {
     assert.doesNotMatch(await page.locator('body').innerText(), /旧文件内容|first\.txt/)
     await load() // Reopen without first clicking clear.
     assert.deepEqual(failures, [])
-    console.log('PASS public ' + (mobile ? 'mobile' : 'desktop') + ': demo, paste, PNG, replace, reset, privacy')
+    console.log('PASS public ' + (wechat ? 'WeChat UA' : mobile ? 'Android UA' : 'desktop') + ': demo, paste, PNG, replace, reset, privacy')
   } finally {
     await context.close()
   }
@@ -162,6 +185,7 @@ async function main() {
   try {
     const url = 'http://127.0.0.1:' + server.address().port + prefix
     browser = await chromium.launch({channel:'chrome',headless:true})
+    await check(browser,url,true,true)
     for (const mobile of [true,false]) await check(browser,url,mobile)
   } finally {
     server.close()

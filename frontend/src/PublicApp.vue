@@ -9,10 +9,12 @@ const dialog = ref<HTMLDialogElement>()
 const view = ref<'help'|'share'|'feedback'|'card'>('help')
 const title = {help:'怎么玩？',share:'邀请朋友一起玩',feedback:'玩得怎么样？',card:'你的心动卡片'}
 const copied = ref('')
+const copyField = ref<HTMLTextAreaElement>()
 const mood = ref('')
 const improve = ref('')
 const card = ref('')
 const link = location.origin + location.pathname
+const canShare = typeof navigator.share === 'function' && /^https?:$/.test(location.protocol)
 const feedback = computed(()=>['心动曲线体验反馈',mood.value,improve.value && '希望改进'+improve.value].filter(Boolean).join(' · '))
 
 function open(target:typeof view.value) {
@@ -32,16 +34,38 @@ function showCard(blob:Blob) {
   card.value=URL.createObjectURL(blob)
   open('card')
 }
+function selectText() {
+  const field=copyField.value
+  if (!field) return
+  field.focus()
+  field.select()
+  field.setSelectionRange(0,field.value.length)
+}
 async function copy(text:string) {
+  const source=copyField.value
+  const current=()=>dialog.value?.open && source===copyField.value && source?.value===text
   try {
     await navigator.clipboard.writeText(text)
-    copied.value='已复制，可以粘贴到聊天里了。'
+    if (current()) copied.value='已复制，可以粘贴到聊天里了。'
   } catch {
-    copied.value='请长按或选中上方文字，手动复制。'
+    if (!current()) return
+    selectText()
+    copied.value='请长按上方已选中的文字，选择「复制」。'
+  }
+}
+async function shareLink() {
+  copied.value=''
+  try { await navigator.share({url:link}) }
+  catch(err) {
+    if ((err as Error)?.name!=='AbortError' && view.value==='share' && dialog.value?.open) {
+      copied.value='请点「复制体验链接」，手动发给朋友。'
+    }
   }
 }
 const {draft,filename,error,local,skipped,sample,busy,analyze,reset,nextStory}=useChat(clearModal)
-function leave() {
+function leave(event:PageTransitionEvent) {
+  // The back/forward cache suspends this tab. Keep its draft only in memory.
+  if (event.persisted) return
   dialog.value?.close()
   reset()
 }
@@ -87,7 +111,8 @@ onUnmounted(()=>{window.removeEventListener('pagehide',leave);clearModal()})
       </div>
       <template v-if="view==='help'">
         <h3>复制几句聊天</h3>
-        <p>在微信或 QQ 里复制对话，点「一键粘贴」。想接着加，就点「继续粘贴」。也可以导入 10 MB 以内的 TXT 或 LOG 文件。</p>
+        <p>复制微信或 QQ 的聊天文字，长按输入框选「粘贴」，也可以点「一键粘贴」。想接着加，就点「继续粘贴」。</p>
+        <p>手机上没看到「粘贴」时，点输入法的「剪贴板」。微信里还可以点右上角「…」用浏览器打开。长聊天可分段复制，或导入 10 MB 以内的 TXT 或 LOG 文件。</p>
         <p>没时间也能玩，每行一句就行。昵称、时间、正文各占一行也能识别。</p>
         <pre>布丁：好累，终于下班了
 年糕：辛苦啦，给你留了热汤</pre>
@@ -99,8 +124,9 @@ onUnmounted(()=>{window.removeEventListener('pagehide',leave);clearModal()})
       </template>
       <template v-else-if="view==='share'">
         <p>把链接发给朋友，他们打开后可以试试自己的聊天。链接里不会带上你的记录或结果。</p>
-        <p class="copy-field">{{link}}</p>
+        <textarea class="copy-field" ref="copyField" readonly :value="link" aria-label="体验链接" @click="selectText"></textarea>
         <button class="primary wide" @click="copy(link)"><Icon name="link"/>复制体验链接</button>
+        <button v-if="canShare" class="secondary wide" @click="shareLink">系统分享链接</button>
       </template>
       <template v-else-if="view==='feedback'">
         <p>选一下感受，复制后发给邀请你的人。这里不会自动发送任何内容。</p>
@@ -112,7 +138,7 @@ onUnmounted(()=>{window.removeEventListener('pagehide',leave);clearModal()})
           <button v-for="item in ['导入聊天','曲线解读','分享卡片']" :key="item" :aria-pressed="improve===item"
             @click="improve=improve===item?'':item;copied=''">{{item}}</button>
         </div>
-        <p v-if="mood" class="copy-field">{{ feedback }}</p>
+        <textarea v-if="mood" class="copy-field" ref="copyField" readonly :value="feedback" aria-label="体验反馈" @click="selectText"></textarea>
         <button class="primary wide" :disabled="!mood" @click="copy(feedback)">复制反馈</button>
       </template>
       <template v-else>
@@ -125,7 +151,7 @@ onUnmounted(()=>{window.removeEventListener('pagehide',leave);clearModal()})
 </template>
 <style scoped>
 .feedback-bar{justify-content:center;margin:8px 0}
-.copy-field{background:#fff4ef;padding:13px 16px;border-radius:12px;overflow-wrap:anywhere;user-select:all;-webkit-user-select:all}
+.copy-field{background:#fff4ef;padding:12px 14px;border-radius:12px;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;font-size:16px;min-height:90px;line-height:1.35;resize:none}
 .choices{gap:8px;margin:12px 0;flex-wrap:wrap}
 .choices button{border:1px solid #ded3ca;border-radius:13px;flex:1;font-size:14px;padding:0 7px}
 .choices button[aria-pressed=true]{border-color:#d6374c;color:#b52c41;background:#fff1ee}
