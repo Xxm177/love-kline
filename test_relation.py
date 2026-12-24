@@ -17,4 +17,4 @@ messages = [
 
 result = build_relation_index(messages)
 
-print(result)
+assert [item["index"] for item in result] == [1, 3, 2]

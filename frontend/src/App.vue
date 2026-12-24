@@ -1,382 +1,173 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
-import { Download } from '@element-plus/icons-vue'
+import { computed, onUnmounted, ref, shallowRef } from 'vue'
 import UploadArea from './components/UploadArea.vue'
 import AnalysisCards from './components/AnalysisCards.vue'
-import KlineChart from './components/KlineChart.vue'
-import {
-  generateKlineAsync,
-  getTaskStatus,
-  type GenerateKlineResponse,
-  type ScoredMessage,
-} from './api/index'
+import Icon from './components/Icon.vue'
+import { useChat } from './useChat'
+import type { Row } from './local'
+import { request, poll, discard, redact, makePayload, onlineMode } from './api'
 
-const result = ref<GenerateKlineResponse | null>(null)
-const loading = ref(false)
-const error = ref('')
-const progress = ref({ current: 0, total: 0 })
-const showMessages = ref(false)
-const sortKey = ref<keyof ScoredMessage>('time')
-const sortAsc = ref(true)
-const klineRef = ref<InstanceType<typeof KlineChart>>()
-let pollTimer: ReturnType<typeof setInterval> | null = null
+const {draft,filename,error,local,skipped,sample,busy,scrollUp,analyze,reset,nextStory} = useChat(deleteAI)
+const ai = shallowRef<Row[]>([])
 
-const sortedMessages = computed(() => {
-  if (!result.value) return []
-  const msgs = [...result.value.messages]
-  msgs.sort((a, b) => {
-    const va = a[sortKey.value]
-    const vb = b[sortKey.value]
-    if (typeof va === 'number' && typeof vb === 'number') {
-      return sortAsc.value ? va - vb : vb - va
-    }
-    const cmp = String(va).localeCompare(String(vb))
-    return sortAsc.value ? cmp : -cmp
+const showingAI = ref(false)
+const visible = computed(()=>showingAI.value ? ai.value : local.value)
+const dialog = ref<HTMLDialogElement>()
+const modal = ref<'help'|'ai'>('help')
+const state = ref<'offline'|'checking'|'missing'|'ready'|'unavailable'>('offline')
+const preview = ref('')
+const progress = ref({current:0,total:0})
+const aiError = ref('')
+const thinking = ref(false)
+const taskId = ref('')
+const confirmIssue = ref('')
+let run: AbortController | undefined
+function deleteAI(){
+  run?.abort()
+  thinking.value=false
+  showingAI.value=false
+  ai.value=[]
+  aiError.value=''
+  preview.value=''
+  const id=taskId.value
+  taskId.value=''
+  if (id) discard(id).then(ok=>{
+    if(!ok) error.value='无法确认服务器已删除。服务会在任务结束约 30 分钟后清理。'
   })
-  return msgs
-})
-
-function toggleSort(key: keyof ScoredMessage) {
-  if (sortKey.value === key) {
-    sortAsc.value = !sortAsc.value
-  } else {
-    sortKey.value = key
-    sortAsc.value = true
-  }
 }
 
-function scoreColor(s: number) {
-  if (s > 0) return 'var(--green)'
-  if (s < 0) return 'var(--red)'
-  return 'var(--gold)'
-}
-
-function stopPolling() {
-  if (pollTimer) {
-    clearInterval(pollTimer)
-    pollTimer = null
-  }
-}
-
-async function handleAnalyze(file: File) {
-  loading.value = true
-  error.value = ''
-  showMessages.value = false
-  progress.value = { current: 0, total: 0 }
-  stopPolling()
-
+function help(){modal.value='help';dialog.value?.showModal()}
+async function prepareAI(){
+  modal.value='ai'
+  confirmIssue.value=''
+  aiError.value=''
+  preview.value=''
+  state.value=onlineMode?'checking':'offline'
+  dialog.value?.showModal()
+  if(!onlineMode) return
   try {
-    const { task_id } = await generateKlineAsync(file)
-
-    pollTimer = setInterval(async () => {
-      try {
-        const task = await getTaskStatus(task_id)
-        progress.value = task.progress
-
-        if (task.status === 'done' && task.result) {
-          stopPolling()
-          result.value = task.result
-          loading.value = false
-        } else if (task.status === 'error') {
-          stopPolling()
-          error.value = task.error || '分析失败'
-          loading.value = false
-        }
-      } catch {
-        // 轮询失败，继续重试
-      }
-    }, 2000)
-  } catch (e: any) {
-    loading.value = false
-    error.value = e?.response?.data?.detail || e?.message || '提交失败，请重试'
+    const info = await request<{ai_available:boolean}>('/health',{signal:AbortSignal.timeout(4500)})
+    if(!dialog.value?.open || modal.value!=='ai') return
+    state.value=info.ai_available?'ready':'missing'
+    if (info.ai_available) preview.value=redact(local.value)
+  } catch {state.value='unavailable'}
+}
+async function readAI(retry=false) {
+  if (thinking.value) return
+  let form
+  if(!retry){
+    try {form=makePayload(local.value,preview.value)}
+    catch(err){confirmIssue.value=(err as Error).message;return}
+    dialog.value?.close()
+    preview.value=''
   }
+  const controller=new AbortController()
+  run=controller
+  const {signal}=controller
+  thinking.value=true
+  progress.value={current:0,total:0}
+  aiError.value=''
+  try {
+    // If cancelled while the upload completes, still consume the ID so it can be deleted.
+    const {task_id:id}=await request<{task_id:string}>(retry ? '/task/'+taskId.value+'/retry':'/generate-kline-async',{method:'POST',body:form})
+    if(signal.aborted) {void discard(id);return}
+    taskId.value=id
+    ai.value=await poll(id,local.value,signal,p=>{progress.value=p})
+    showingAI.value=true
+    scrollUp()
+  } catch(err){
+    if(!signal.aborted){
+      aiError.value=err instanceof TypeError || err instanceof DOMException ? '连接不上精读服务，已保留本机结果。' : (err as Error).message
+      if(!retry) {
+        const id = taskId.value
+        taskId.value=''
+        void discard(id)
+      }
+    }
+  } finally {if(!signal.aborted) thinking.value=false}
 }
-
-function handleExport() {
-  const url = klineRef.value?.getImage()
-  if (!url) return
-  const a = document.createElement('a')
-  a.href = url
-  a.download = 'love_kline.png'
-  a.click()
-}
+function leave(){ run?.abort();if(taskId.value) void discard(taskId.value) }
+window.addEventListener('pagehide',leave)
+onUnmounted(()=>{window.removeEventListener('pagehide',leave);leave()})
 </script>
 
 <template>
-  <div class="app-container">
-    <header class="app-header">
-      <div class="logo">
-        <span class="logo-icon">♥</span>
-        <h1>Love Kline</h1>
+  <header class="top row between">
+    <div class="brand">
+      <svg viewBox="0 0 44 40" width="40" height="38" fill="none" aria-hidden="true">
+        <path d="M22 38C18 36 2 25 2 14C2 3 15-2 22 8C31-2 43 4 42 15C41 24 28 35 22 38Z" fill="#f4475c"/>
+        <path d="M9 20h7l3-7 5 13 3-8h7" stroke="#fff" stroke-width="2.9" stroke-linejoin="round" stroke-linecap="round"/>
+      </svg>Love Kline
+    </div>
+    <div class="row nav">
+      <button v-if="local.length" class="link" @click="reset()"><Icon name="bin"/>清空退出</button>
+      <button class="link help" @click="help"><Icon name="help"/>怎么用</button>
+    </div>
+  </header>
+  <UploadArea v-if="!local.length" v-model="draft" v-model:fileName="filename" :busy="busy" :error="error"
+    @change="error=''" @analyze="analyze()" @sample="analyze(true)"/>
+  <main v-else class="report fade">
+    <div class="row between toolbar">
+      <button class="link" :disabled="thinking" @click="reset(false)"><Icon name="arrow" class="back"/>修改聊天</button>
+      <div class="row">
+        <button v-if="sample" class="link sample" :disabled="thinking" @click="nextStory"><Icon name="dice"/>换个示例</button>
+        <button v-if="!ai.length && !thinking" class="secondary ai" @click="prepareAI"><Icon name="spark"/>AI 精读</button>
+        <template v-if="ai.length && !thinking">
+          <button class="link" @click="showingAI=!showingAI">{{showingAI?'看本机版':'看精读版'}}</button>
+          <button class="link" @click="deleteAI">删除精读</button>
+        </template>
       </div>
-      <p class="subtitle">关系 K 线分析</p>
-    </header>
-
-    <main class="app-main">
-      <UploadArea :loading="loading" @analyze="handleAnalyze" />
-
-      <div v-if="loading && progress.total > 0" class="progress-section">
-        <div class="progress-info">
-          <span>正在分析中...</span>
-          <span>{{ progress.current }} / {{ progress.total }}</span>
-        </div>
-        <el-progress
-          :percentage="Math.round((progress.current / progress.total) * 100)"
-          :stroke-width="8"
-          :show-text="false"
-        />
+    </div>
+    <div v-if="thinking" class="progress paper">
+      <div class="row between">
+        <span aria-live="polite">AI 精读中　{{ progress.total ? progress.current + ' / ' + progress.total : '正在准备…' }}</span>
+        <button class="link" @click="deleteAI">取消并删除</button>
       </div>
-
-      <div v-if="error" class="error-banner">{{ error }}</div>
-
-      <template v-if="result">
-        <AnalysisCards
-          :messages="result.messages"
-          :index="result.index"
-          :kline="result.kline"
-        />
-
-        <div class="export-bar">
-          <el-button
-            type="primary"
-            :icon="Download"
-            size="large"
-            @click="handleExport"
-          >
-            导出图片
-          </el-button>
-        </div>
-
-        <KlineChart
-          ref="klineRef"
-          :kline="result.kline"
-          :index="result.index"
-        />
-
-        <!-- Message Detail Table -->
-        <div class="message-section">
-          <div class="section-header" @click="showMessages = !showMessages">
-            <h4>消息评分详情 ({{ result.messages.length }} 条)</h4>
-            <span class="toggle-icon">{{ showMessages ? '▾' : '▸' }}</span>
-          </div>
-
-          <div v-if="showMessages" class="table-wrap">
-            <table class="msg-table">
-              <thead>
-                <tr>
-                  <th @click="toggleSort('time')" class="sortable">
-                    时间 {{ sortKey === 'time' ? (sortAsc ? '↑' : '↓') : '' }}
-                  </th>
-                  <th @click="toggleSort('sender')" class="sortable">
-                    发送者 {{ sortKey === 'sender' ? (sortAsc ? '↑' : '↓') : '' }}
-                  </th>
-                  <th class="msg-col">消息</th>
-                  <th @click="toggleSort('score')" class="sortable">
-                    评分 {{ sortKey === 'score' ? (sortAsc ? '↑' : '↓') : '' }}
-                  </th>
-                  <th @click="toggleSort('dimension')" class="sortable">
-                    维度 {{ sortKey === 'dimension' ? (sortAsc ? '↑' : '↓') : '' }}
-                  </th>
-                  <th class="reason-col">原因</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="(m, i) in sortedMessages" :key="i">
-                  <td class="time-cell">{{ m.time }}</td>
-                  <td>{{ m.sender }}</td>
-                  <td class="msg-cell">{{ m.message }}</td>
-                  <td :style="{ color: scoreColor(m.score), fontWeight: '700' }">
-                    {{ m.score > 0 ? '+' : '' }}{{ m.score }}
-                  </td>
-                  <td>
-                    <span v-if="m.dimension" class="dim-tag">{{ m.dimension }}</span>
-                  </td>
-                  <td class="reason-cell">{{ m.reason }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </div>
+      <progress :value="progress.total ? progress.current : undefined" :max="progress.total||1"/>
+    </div>
+    <p v-if="aiError || error" class="notice" role="alert">{{ aiError || error }}</p>
+    <AnalysisCards :rows="visible" :sample="sample" :skipped="skipped" :filename="filename" :task="showingAI ? taskId : ''"
+      :thinking="thinking" @retry="readAI(true)" @again="reset()"/>
+    <div class="privacy">{{ showingAI ? '精读由 DeepSeek 提供，可随时删除服务上的任务。' : '本机版按关键词判断语气，可能读不懂反话。' }}曲线仅供娱乐。</div>
+  </main>
+  <dialog ref="dialog" aria-labelledby="modal-title" @close="preview=''" @click.self="dialog?.close()">
+    <section>
+      <div class="row between">
+        <h2 id="modal-title">{{ modal==='help' ? '三步画出心动曲线' : 'AI 精读' }}</h2>
+        <button class="link close" aria-label="关闭" @click="dialog?.close()"><Icon name="close"/></button>
+      </div>
+      <template v-if="modal==='help'">
+        <h3>1　复制几句聊天</h3>
+        <p>在微信或 QQ 里复制几句对话，回到这里点「一键粘贴」。还有下一段？点「继续粘贴」就能接上。也可以拖入 TXT 或 LOG 文件，最多 10 MB。</p>
+        <h3>2　点「生成心动曲线」</h3>
+        <p>微信复制出来的昵称、时间、正文各占一行也能识别，直接粘贴就好。有日期就按时间排，没有日期就按聊天顺序画。</p>
+        <pre>布丁：今天加班，有点累
+年糕：辛苦啦，给你留了热汤</pre>
+        <h3>3　点曲线，重温那句话</h3>
+        <p>每条消息按语气记 −5 到 +5 分，曲线是累加值。消息越多，变化可能越大。它不能判断一个人爱不爱你。</p>
+        <p>本机版不上传、不保存聊天。只有选择精读并确认后，预览里的内容才会发给 DeepSeek。</p>
+        <button class="primary wide" @click="dialog?.close()">知道啦</button>
       </template>
-    </main>
-  </div>
+      <template v-else>
+        <template v-if="state==='ready'">
+          <p>下方 {{ local.length }} 句将通过精读服务发给 DeepSeek，可能产生费用。昵称栏已去掉，常见电话和邮箱已遮盖。请检查遗漏的私人信息，并确保有权分享。</p>
+          <label for="check">发送前可改字，每行保留一句</label>
+          <textarea id="check" v-model="preview" spellcheck="false"></textarea>
+          <p>精读服务接收预览文字和消息时间，只将文字和序号送给 DeepSeek。任务结束约 30 分钟后清理，可提前删除。已发送的内容无法撤回。</p>
+          <p class="notice" v-if="confirmIssue">{{confirmIssue}}</p>
+          <button class="primary wide" @click="readAI()">确认发送并精读</button>
+        </template>
+        <p v-else-if="state==='checking'">正在检查本机的 AI 服务…</p>
+        <template v-else>
+          <template v-if="state==='offline'">
+            <p>你打开的是离线版，刚才的聊天都在这台设备上。</p>
+            <p>想用 DeepSeek 时，双击同一文件夹里的 <b>开启AI精读.cmd</b>，在新打开的页面粘贴聊天，再点「AI 精读」。</p>
+          </template>
+          <p v-else-if="state==='missing'">还没有设置 DeepSeek 密钥。请用「开启AI精读.cmd」启动，或在项目的 .env 文件中设置 DEEPSEEK_API_KEY 后重启。</p>
+          <p v-else>精读服务暂时连接不上，请检查启动窗口是否已关闭。</p>
+          <button class="secondary wide" @click="dialog?.close()">继续玩本机版</button>
+        </template>
+      </template>
+    </section>
+  </dialog>
 </template>
-
-<style scoped>
-.app-container {
-  min-height: 100vh;
-  padding-bottom: 60px;
-}
-
-.app-header {
-  text-align: center;
-  padding: 48px 20px 32px;
-  background: linear-gradient(180deg, #1a1a2e 0%, var(--bg-primary) 100%);
-  border-bottom: 1px solid var(--border);
-}
-
-.logo {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
-}
-
-.logo-icon {
-  font-size: 32px;
-  color: var(--accent);
-  animation: pulse 2s ease-in-out infinite;
-}
-
-@keyframes pulse {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.1); }
-}
-
-.logo h1 {
-  font-size: 36px;
-  font-weight: 700;
-  letter-spacing: -0.5px;
-  background: linear-gradient(135deg, var(--text-primary), var(--accent));
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-  background-clip: text;
-}
-
-.subtitle {
-  margin-top: 8px;
-  font-size: 14px;
-  color: var(--text-secondary);
-  letter-spacing: 2px;
-}
-
-.app-main {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 24px 20px;
-}
-
-.progress-section {
-  margin: 24px 0;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 24px;
-}
-
-.progress-info {
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 12px;
-  font-size: 14px;
-  color: var(--text-secondary);
-}
-
-.progress-info span:first-child {
-  color: var(--text-primary);
-  font-weight: 600;
-}
-
-.error-banner {
-  margin: 16px 0;
-  padding: 12px 20px;
-  background: rgba(239, 83, 80, 0.15);
-  border: 1px solid rgba(239, 83, 80, 0.3);
-  border-radius: var(--radius);
-  color: var(--red);
-  font-size: 14px;
-}
-
-.export-bar {
-  display: flex;
-  justify-content: flex-end;
-  margin: 24px 0;
-}
-
-/* ── Message Table ── */
-.message-section {
-  margin-top: 24px;
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  overflow: hidden;
-}
-
-.section-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 16px 20px;
-  cursor: pointer;
-  user-select: none;
-  border-bottom: 1px solid transparent;
-}
-
-.section-header:hover { background: rgba(255,255,255,0.02); }
-.section-header h4 { font-size: 15px; font-weight: 600; }
-
-.toggle-icon {
-  font-size: 18px;
-  color: var(--text-secondary);
-}
-
-.table-wrap {
-  overflow-x: auto;
-  max-height: 500px;
-  overflow-y: auto;
-  border-top: 1px solid var(--border);
-}
-
-.msg-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-}
-
-.msg-table thead {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-}
-
-.msg-table th {
-  background: #1a1a2e;
-  color: var(--text-secondary);
-  padding: 10px 14px;
-  text-align: left;
-  font-weight: 600;
-  white-space: nowrap;
-  border-bottom: 1px solid var(--border);
-}
-
-.msg-table th.sortable {
-  cursor: pointer;
-}
-.msg-table th.sortable:hover {
-  color: var(--text-primary);
-}
-
-.msg-table td {
-  padding: 10px 14px;
-  border-bottom: 1px solid rgba(48, 54, 61, 0.5);
-  vertical-align: middle;
-}
-
-.msg-table tbody tr:hover {
-  background: rgba(255,255,255,0.03);
-}
-
-.time-cell { color: var(--text-secondary); white-space: nowrap; font-size: 12px; }
-.msg-cell { max-width: 200px; }
-.reason-cell { color: var(--text-secondary); max-width: 260px; font-size: 12px; }
-
-.dim-tag {
-  display: inline-block;
-  padding: 1px 8px;
-  border-radius: 10px;
-  background: rgba(233, 69, 96, 0.12);
-  color: var(--accent);
-  font-size: 12px;
-  white-space: nowrap;
-}
-</style>

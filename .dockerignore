@@ -1,0 +1,15 @@
+# Only locked dependencies and backend source belong in the build context.
+**
+!Dockerfile
+!pyproject.toml
+!uv.lock
+!app/
+app/**
+!app/**/*.py
+
+**/.env*
+**/.venv/
+**/node_modules/
+**/__pycache__/
+**/*.txt
+**/*.xlsx

@@ -1,19 +1,37 @@
 @echo off
-title Love Kline - Backend & Frontend
+setlocal DisableDelayedExpansion
+chcp 65001 >nul
+title 心动曲线 - AI 精读
+pushd "%~dp0" || exit /b 1
+set "PYTHONHOME="
+set "PYTHONPATH="
+set "VIRTUAL_ENV="
+set "UV_PROJECT_ENVIRONMENT=%CD%\.venv"
 
-echo ================================
-echo   Love Kline
-echo   后端: http://localhost:8000
-echo   前端: http://localhost:3000
-echo ================================
-echo.
+rem Code 42 means the interpreter or dependencies are unavailable.
+for %%P in (".venv\Scripts\python.exe" "D:\love-kline\.venv\Scripts\python.exe") do (
+    if exist "%%~P" (
+        "%%~P" -B -X utf8 launch.py %*
+        if not errorlevel 42 goto finish
+    )
+)
 
-echo [1/2] 启动后端...
-start "Love Kline - Backend" cmd /c "cd /d %~dp0 && uv run uvicorn app.main:app --host 0.0.0.0 --port 8000"
+where.exe uv.exe >nul 2>&1
+if errorlevel 1 (
+    echo 未找到可用的运行环境。请安装 uv 后再试，或直接打开「心动曲线.html」在本机体验。
+    goto failed
+)
+echo 正在准备 AI 精读，首次运行可能需要下载依赖，请稍等。
+uv run --frozen python -B -X utf8 launch.py %*
+if errorlevel 1 goto failed
+goto finish
 
-echo [2/2] 启动前端...
-start "Love Kline - Frontend" cmd /c "cd /d %~dp0frontend && npm run dev"
-
-echo.
-echo 启动完成，浏览器打开 http://localhost:3000
-echo 关闭请直接关掉两个弹窗。
+:failed
+set "result=1"
+goto done
+:finish
+set "result=%errorlevel%"
+:done
+popd
+if not "%result%"=="0" if /I not "%~1"=="--check" pause
+exit /b %result%

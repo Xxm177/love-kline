@@ -1,103 +1,106 @@
 import re
 
-# 格式1: 单行格式  2025-06-01 08:00 小明：早安宝贝
-PATTERN_SINGLE = re.compile(
-    r"(\d{4}-\d{2}-\d{2}\s+\d{1,2}:\d{2}(?::\d{2})?)\s+(\S+?)[：:](.*)"
-)
+from fastapi import HTTPException, UploadFile
 
-# 格式2: 微信导出多行格式
-#  小明  2025-06-01 08:00
-#  早安宝贝
-#  或
-#  2025-06-01 08:00:00 小明
-#  早安宝贝
-PATTERN_WECHAT_HEADER_SENDER_FIRST = re.compile(
-    r"^(\S+)\s+(\d{4}-\d{2}-\d{2}\s+\d{1,2}:\d{2}(?::\d{2})?)\s*$"
-)
-PATTERN_WECHAT_HEADER_TIME_FIRST = re.compile(
-    r"^(\d{4}-\d{2}-\d{2}\s+\d{1,2}:\d{2}(?::\d{2})?)\s+(\S+)\s*$"
-)
+from app.schemas.analyze import TIME_PATTERN, normalize_time, time_key
 
 
-def _try_parse_single_line(lines: list[str]) -> list[dict] | None:
-    """解析单行格式"""
+MAX_UPLOAD_BYTES = 10 * 1024 * 1024
+_TIME_FIRST = re.compile(rf"({TIME_PATTERN})\s+([^：:]{{1,128}}?)(?:[：:](.*))?")
+_SENDER_FIRST = re.compile(rf"([^：:]{{1,128}}?)\s+({TIME_PATTERN})")
+_SENDER_ONLY = re.compile(r"([^：:]{1,128})[：:]?")
+_TIME_ONLY = re.compile(TIME_PATTERN)
+_DATED_LINE = re.compile(r"(?:[^：:]{1,128}\s)?[【\[]?\d{4}[-/.年]\d{1,2}[-/.月]\d{1,2}")
+
+
+def read_chat(file: UploadFile) -> str:
+    """Read from a synchronous FastAPI route, with a bounded read even if size is unknown."""
+    if file.size is not None and file.size > MAX_UPLOAD_BYTES:
+        raise HTTPException(413, "聊天记录不能超过 10 MB，请分成几份再试。")
+    data = file.file.read(MAX_UPLOAD_BYTES + 1)
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise HTTPException(413, "聊天记录不能超过 10 MB，请分成几份再试。")
+    encodings = ("utf-16",) if data.startswith((b"\xff\xfe", b"\xfe\xff")) else ("utf-8-sig", "gb18030")
+    for encoding in encodings:
+        try:
+            text = data.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+        if not re.search(r"[\x00-\x08\x0e-\x1f]", text):
+            return text
+    raise HTTPException(400, "无法读取这份文件，请另存为 UTF-8 编码的 TXT 文件再试。")
+
+
+def parse_chat_with_stats(text: str) -> tuple[list[dict], int]:
+    """Read mixed single-line and WeChat block formats, counting skipped nonblank lines."""
     messages = []
-    for line in lines:
-        m = PATTERN_SINGLE.match(line.strip())
-        if not m:
-            return None
-        messages.append({
-            "time": m.group(1),
-            "sender": m.group(2),
-            "message": m.group(3).strip(),
-        })
-    return messages if messages else None
+    skipped = 0
+    pending = None
+    parts = []
 
+    def finish_block():
+        nonlocal pending, skipped
+        if pending is None:
+            return
+        if parts:
+            messages.append({**pending, "message": "\n".join(parts)})
+        else:
+            skipped += 1
+        pending = None
+        parts.clear()
 
-def _try_parse_wechat(lines: list[str]) -> list[dict] | None:
-    """解析微信多行格式（消息分两行）"""
-    messages = []
-    i = 0
-    while i < len(lines):
-        line = lines[i].strip()
+    lines = text.removeprefix("\ufeff").splitlines()
+    cursor = 0
+    while cursor < len(lines):
+        line = lines[cursor].strip()
+        cursor += 1
         if not line:
-            i += 1
+            finish_block()
             continue
 
-        # 尝试匹配头部行
-        m = PATTERN_WECHAT_HEADER_SENDER_FIRST.match(line)
-        if m:
-            sender = m.group(1)
-            time_str = m.group(2)
+        content = None
+        header_lines = 1
+        if header := _TIME_FIRST.fullmatch(line):
+            timestamp, sender, content = header.groups()
+        elif header := _SENDER_FIRST.fullmatch(line):
+            sender, timestamp = header.groups()
+        elif (cursor < len(lines)
+              and (sender_line := _SENDER_ONLY.fullmatch(line))
+              and _TIME_ONLY.fullmatch(lines[cursor].strip())):
+            # Look ahead before appending a potential nickname to the preceding body.
+            sender = sender_line.group(1)
+            timestamp = lines[cursor].strip()
+            cursor += 1
+            header_lines = 2
+        elif _DATED_LINE.match(line):
+            finish_block()
+            skipped += 1
+            continue
         else:
-            m = PATTERN_WECHAT_HEADER_TIME_FIRST.match(line)
-            if m:
-                time_str = m.group(1)
-                sender = m.group(2)
+            if pending is None:
+                skipped += 1
             else:
-                # 不是头部行，跳过
-                i += 1
-                continue
+                parts.append(line)
+            continue
 
-        # 收集消息内容（可能多行）
-        msg_parts = []
-        i += 1
-        while i < len(lines):
-            next_line = lines[i]
-            if not next_line.strip():
-                # 空行表示消息结束
-                i += 1
-                break
-            # 检查是否是新消息的头部
-            if PATTERN_WECHAT_HEADER_SENDER_FIRST.match(next_line.strip()) or \
-               PATTERN_WECHAT_HEADER_TIME_FIRST.match(next_line.strip()):
-                break
-            msg_parts.append(next_line.strip())
-            i += 1
+        finish_block()
+        try:
+            timestamp = normalize_time(timestamp)
+        except ValueError:
+            skipped += header_lines
+            continue
+        sender = sender.strip()
+        if not sender:
+            skipped += 1
+        elif not content:
+            pending = {"time": timestamp, "sender": sender}
+        else:
+            messages.append({"time": timestamp, "sender": sender, "message": content.strip()})
 
-        msg_text = " ".join(msg_parts).strip()
-        if msg_text:
-            messages.append({
-                "time": time_str,
-                "sender": sender,
-                "message": msg_text,
-            })
-
-    return messages if messages else None
+    finish_block()
+    messages.sort(key=lambda msg: time_key(msg["time"]))
+    return messages, skipped
 
 
 def parse_chat(text: str) -> list[dict]:
-    lines = text.splitlines()
-
-    # 先试单行格式
-    result = _try_parse_single_line(lines)
-    if result:
-        return result
-
-    # 再试微信多行格式
-    result = _try_parse_wechat(lines)
-    if result:
-        return result
-
-    # 都不匹配，返回空
-    return []
+    return parse_chat_with_stats(text)[0]

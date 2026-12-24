@@ -22,10 +22,8 @@ messages = [
 
 index_data = build_relation_index(messages)
 
-print("关系指数：")
-print(index_data)
+assert [item["index"] for item in index_data] == [1, 3, 2, 6]
 
 kline_data = generate_kline(index_data)
 
-print("K线数据：")
-print(kline_data)
+assert kline_data == [{"date": "2025-06-01", "open": 1, "high": 6, "low": 1, "close": 6}]

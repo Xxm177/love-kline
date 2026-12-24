@@ -1,12 +1,14 @@
-FROM node:20-alpine
+FROM node:24-alpine AS build
+WORKDIR /opt/frontend
+COPY package.json package-lock.json ./
+RUN npm ci --no-fund --no-audit
+COPY index.html tsconfig*.json vite.config.ts bundle.mjs ./
+COPY src/ ./src/
+RUN npm run build
 
-WORKDIR /app
-
-COPY package.json .
-RUN npm install
-
-COPY . .
-
-EXPOSE 3000
-
-CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--port", "3000"]
+FROM nginx:stable-alpine
+COPY nginx.conf /etc/nginx/nginx.conf
+COPY --from=build /opt/frontend/dist/ /srv/
+USER nginx
+EXPOSE 8080
+ENTRYPOINT ["nginx", "-g", "daemon off;"]

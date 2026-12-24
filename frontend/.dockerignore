@@ -1,0 +1,21 @@
+# Build from source only, excluding local configuration, exports and npm caches.
+**
+!Dockerfile
+!package.json
+!package-lock.json
+!index.html
+!tsconfig*.json
+!vite.config.ts
+!bundle.mjs
+!nginx.conf
+!src/
+src/**
+!src/**/*.ts
+!src/**/*.vue
+!src/**/*.css
+!src/**/*.svg
+
+**/.env*
+**/node_modules/
+**/*.txt
+**/*.xlsx

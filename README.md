@@ -1,163 +1,108 @@
-# Love Kline
+# 心动曲线 · Love Kline
 
-关系 K 线分析系统 — 上传聊天记录，AI 分析情感，生成关系 K 线走势图。
+**[打开免费体验版](https://love-kline.honedporcupine64.chatgpt.site)**。手机和电脑都能用，无需注册，聊天只在当前设备上处理。点「邀请朋友」复制的链接不会附带聊天和结果。点「给点反馈」可选择感受并复制，手动发给邀请你的人。
 
-## 功能
+**双击「心动曲线.html」即可开始。** 用新版 Edge 或 Chrome 打开，无需安装、联网或填写密钥。点「试试示例」可直接体验三段虚构故事。
 
-- 上传微信/QQ 聊天记录（txt）
-- DeepSeek AI 批量评分每条消息（-5 ~ +5）
-- 累积生成关系指数曲线
-- 生成日 K 线 OHLC 数据
-- K 线图可视化（ECharts 蜡烛图 + MA5/MA10 均线 + 消息量柱状图）
-- 情感维度分布饼图、消息评分详情列表
-- 一键导出 K 线 PNG 图片
-- 异步任务 + 实时进度条，支持 10 万+ 条消息
-- 后端支持 Excel 导出，5 路并发批量评分
-- 自动识别微信导出格式
+## 把聊天放进来
 
-## 项目结构
+1. 在微信或 QQ 里复制聊天文字，回来点「一键粘贴」。浏览器不允许自动读取时，电脑点输入框按 Ctrl+V（Mac 用 ⌘+V），手机长按输入框选「粘贴」。下一段可以点「继续粘贴」，也可以在末尾直接粘贴，页面会帮你换行。
+2. 也可以把 TXT 或 LOG 文件拖进去，或点「导入文件」。重新选文件会替换当前内容。支持 UTF-8（含 BOM）、GBK/GB18030 和带 BOM 的 UTF-16，单次最多 10 MiB、20 万条消息。大文件建议分段。
+3. 点「生成心动曲线」。试试点图上的不同位置、换一句心动瞬间、切换 K 线，或展开「逐句看看」。点「修改聊天」可回到原文，点「清空退出」会清空本次页面内容。
 
-```
-love-kline/
-├── app/
-│   ├── main.py                      # FastAPI 入口 + CORS
-│   ├── api/
-│   │   ├── upload.py                # POST /upload  上传解析
-│   │   ├── analyze.py               # POST /analyze  单条评分
-│   │   ├── kline.py                 # POST /kline + /generate-kline  生成K线
-│   │   └── export.py                # POST /export  Excel导出
-│   ├── services/
-│   │   ├── parser.py                # 聊天记录解析
-│   │   ├── deepseek.py              # DeepSeek 单条/批量评分
-│   │   ├── relation.py              # 关系指数累积
-│   │   ├── kline_generator.py       # K线 OHLC 生成
-│   │   └── exporter.py              # openpyxl Excel 导出
-│   └── schemas/
-│       └── analyze.py               # Pydantic v2 数据模型
-├── frontend/
-│   ├── src/
-│   │   ├── App.vue                  # 主页面
-│   │   ├── main.ts                  # Vue 入口
-│   │   ├── api/index.ts             # API 调用层
-│   │   ├── components/
-│   │   │   ├── UploadArea.vue       # 上传区域
-│   │   │   ├── AnalysisCards.vue    # 统计卡片 + 维度饼图
-│   │   │   └── KlineChart.vue       # K线图 + 均线 + 消息量
-│   │   └── styles/main.css          # 暗色主题
-│   ├── index.html
-│   ├── package.json
-│   └── vite.config.ts
-├── start.bat                        # Windows 一键启动
-├── Dockerfile
-├── docker-compose.yml
-├── pyproject.toml
-├── .env.example
-└── README.md
-```
+没有日期时可以每行写一句。带昵称也可以。
 
-## 技术栈
+    布丁：今天加班，有点累
+    年糕：辛苦啦，等你回来吃饭
 
-| 层 | 技术 |
-|---|---|
-| 后端 | Python 3.13 / FastAPI / Pydantic v2 |
-| AI | DeepSeek Chat API |
-| 前端 | Vue 3 / Vite / TypeScript / Element Plus / ECharts |
-| Excel | openpyxl |
-| 部署 | Docker / docker-compose |
+微信复制出来的昵称、时间和正文可以各占一行，直接粘贴即可。图片和动画表情保留文字标记，不会打开图片文件。
 
-## 快速开始
+    布丁
+    2026年6月7日 9:15
+    早安
 
-### 1. 克隆项目
+    年糕
+    2026年6月7日 9:16
+    [动画表情] 早呀
 
-```bash
-git clone https://github.com/Xxm177/love-kline.git
-cd love-kline
-```
+也支持微信合并转发的日期分隔线和常见的导出格式。
 
-### 2. 配置环境变量
+    ————— 2025年6月1日 —————
+    布丁 09:03
+    我拍了楼下的猫
+    09:04 年糕：好可爱
 
-```bash
-cp .env.example .env
-```
+    2025-06-01 08:00 布丁：早安
+    年糕  2025-06-01 08:02
+    早上好
+    记得带伞
 
-编辑 `.env`，填入 DeepSeek API Key：
+    2025-06-01 08:05 布丁
+    好的，出门啦
 
-```
-DEEPSEEK_API_KEY=sk-xxxxxxxxxxxxxxxx
-```
+完整时间按先后排序，同一时间保留原顺序。缺少日期时用消息顺序画图。格式混杂可能导致部分行无法识别，页面会显示跳过数。导入仅支持文本，不直接读取微信数据库、截图或语音。
 
-### 3. 启动后端
+## 怎么看
 
-```bash
-uv sync
-uv run uvicorn app.main:app --host 0.0.0.0 --port 8000
-```
+- 本机版根据中文关键词、表情和部分否定表达估计语气，反话和上下文可能判断错。每句从 −5 到 +5，曲线表示累计值。分数受聊天数量影响，只适合娱乐。
+- 跨日记录按天显示，单日或缺少日期时按消息顺序显示，较长记录分段呈现。每段 K 线记录首个累计值、最高值、最低值和末值。只有一条消息时，从上一段的末值起画，第一条从 0 起画。
+- 下方量柱的高度表示该段已评分的消息条数，颜色跟随 K 线。红色升温，绿色降温，灰色持平。均线取最近 5 和 10 个区间。放大后可拖动查看其他区间。
+- 「保存心动卡片」生成 PNG，不包含昵称和原文。卡片可包含日期、消息量和统计信息。明细中的 CSV 含原文，请自行妥善保管。精读模式下，带时间的记录还可保存三张工作表的 Excel，内容为精读时提交的版本。
 
-### 4. 启动前端
+## 可选的 AI 精读
 
-```bash
-cd frontend
-npm install
-npm run dev
-```
+Windows 用户可以先双击「开启AI精读.cmd」，在自动打开的页面里粘贴聊天。该页面默认仍用本机分析。点击结果页的「AI 精读」，检查处理后的文字，再决定是否发送。精读需要可用的 DeepSeek 密钥和网络，可能产生费用。
 
-浏览器打开 `http://localhost:3000`。
+- 优先使用当前目录的 Python 环境或本机原项目的环境。没有可用环境时，需要先安装 uv，首次运行会下载锁定的依赖。使用期间保留启动窗口。
+- 启动器支持本次输入密钥。若发现原项目配置，会先询问是否沿用，直接回车可以跳过。也可以用环境变量或项目的 .env 文件设置 DEEPSEEK_API_KEY。模型由 DEEPSEEK_MODEL 控制，默认用 [DeepSeek 官方调用示例](https://api-docs.deepseek.com/zh-cn/) 中的 deepseek-flash，按[官方说明](https://api-docs.deepseek.com/zh-cn/guides/thinking_mode/)关闭思考模式。
+- 精读预览会去掉发送者栏，尽力遮盖电话、邮箱、网址和部分昵称、地址。自动遮盖并不完整，发送前请核对并确认有权分享。文字按行对应原消息，可以改字，避免删行或调换顺序。预览编辑会影响本次评分，页面回看仍显示本机原文。
+- 确认后，精读服务接收预览文字及时间。没有日期时，内部统一使用占位时间保持顺序，不在页面显示。只有正文和序号发给 DeepSeek。默认离线分析不会调用这些接口。
+- 服务在单个进程中保存任务，匿名会话隔离，结束后约 30 分钟清理。可取消或删除，浏览器退出时也会尝试删除。关闭服务会清空本机任务。已经发给第三方的请求无法撤回，数据处理取决于该服务。已保存的下载文件和系统剪贴板需自行管理。
+- 默认每批最多 50 条、16,000 字符。全局最多同时调用模型 5 次，设置 60 秒请求超时，缺项最多自动重试一次。部分失败显示未评分数，允许只补评缺失项。未评分不参与累计、均分或中性统计。全部失败时仍可查看本机版。
+- 同时处理最多 2 个异步任务，另有 4 个等待位，同一会话最多 2 个活跃任务。服务重启后旧任务不可取回。多进程或对外开放需另行配置共享任务存储、身份验证及用量限制。
 
-### 5. Docker 一键启动
+## 开发与复测
 
-```bash
-docker-compose up -d
-```
+项目使用 Python 3.13 以上、Vue 3、TypeScript、Vite 及 Node.js 24。修改前端后，以下命令会生成 frontend/dist 和根目录的单文件版。
 
-## 聊天记录格式
+    cd frontend
+    npm ci
+    npm test
+    npm run build
+    cd ..
+    uv sync --locked
+    uv run --frozen python -m unittest discover -s tests
+    uv run --frozen python launch.py --check
 
-支持三种格式自动识别：
+要复测完整的浏览器操作，需要 Chrome 及 Node 可加载的 Playwright。浏览器测试自动启动和关闭本机服务，只用合成数据并替换所有模型请求。检查文件位于 .checks 目录。
 
-**格式 1 — 单行（推荐）**
-```
-2025-06-01 08:00 小明：早安宝贝
-2025-06-01 09:00 小红：早安亲爱的
-```
+    uv run --frozen python tests/run_browser.py
 
-**格式 2 — 微信导出 A（发送者在前）**
-```
-小明  2025-06-01 08:00
-早安宝贝
+公开体验版只包含浏览器本机分析。进入 frontend 后运行以下命令，构建并测试电脑和手机布局。只需发布生成的 frontend/dist-public/index.html。测试使用虚构对话，覆盖剪贴板权限被拒、图文混合、连续粘贴和 K 线量柱颜色。
 
-小红  2025-06-01 09:00
-早安亲爱的
-```
+    npm run build:public
+    npm run test:public
 
-**格式 3 — 微信导出 B（时间在前）**
-```
-2025-06-01 08:00 小明
-早安宝贝
+执行下列命令可以重新打包。分享包只收录离线页面、可选启动器、服务源码和依赖清单。不打包环境密钥、虚拟环境或测试记录。
 
-2025-06-01 09:00 小红
-早安亲爱的
-```
+    python make_release.py
 
-## 性能说明
+使用 Docker 时，执行 docker compose up --build，打开 [本机页面](http://127.0.0.1:3000/)。前端代理将 /api 转发给容器内的 backend:8000。也可以运行 uv run --frozen uvicorn app.main:app 配合前端的 npm run dev，本机开发代理默认连接 127.0.0.1:8000。
 
-每 200 条消息为一批，5 路并发请求 DeepSeek，实测数据：
+可在本机服务的 /docs 查看 API。原接口和 /api 前缀都可用。异步任务需要保留同一会话的 Cookie。
 
-| 消息量 | 耗时 |
-|--------|------|
-| 100 条 | ~5 秒 |
-| 1,000 条 | ~30 秒 |
-| 5,000 条 | ~2 分钟 |
-| 20,000 条 | ~8 分钟 |
-| 50,000 条 | ~20 分钟 |
+| 接口 | 用途 |
+| --- | --- |
+| GET /health | 检查本地配置是否存在，不校验真实密钥有效性 |
+| POST /upload | 解析有时间的聊天文本，返回数量及跳过数 |
+| POST /analyze | 单句精读 |
+| POST /kline | 由已有评分生成关系指数和日 K 线 |
+| POST /generate-kline | 同步精读 |
+| POST /generate-kline-async | 提交异步任务 |
+| GET /task/{id}?summary=true&scores=true | 返回进度、汇总和不含原文的逐句分数 |
+| GET /task/{id}/messages?page=1&page_size=100 | 按页读取明细 |
+| POST /task/{id}/retry | 仅补评缺失项 |
+| DELETE /task/{id} | 取消并删除任务 |
+| GET /task/{id}/export 或 POST /export | 导出三张工作表的 Excel |
 
-大文件自动使用异步模式：提交后后台跑，进度条实时显示，跑完出结果。支持 10 万+ 条消息，卡住的批次自动跳过不丢数据。
-
-## API
-
-| 方法 | 路径 | 说明 |
-|------|------|------|
-| POST | `/upload` | 上传并解析聊天记录 |
-| POST | `/analyze` | 单条消息评分 |
-| POST | `/generate-kline` | 同步分析（小文件，< 1000 条） |
-| POST | `/generate-kline-async` | 异步分析（大文件，带进度条） |
-| GET | `/task/{task_id}` | 查询异步任务进度与结果 |
-| POST | `/export` | 导出 Excel（3 个 Sheet） |
+网页先在浏览器里解析并处理文本。直接调用服务接口会将提交的数据交给服务端，请勿在接口测试时提交私人聊天。真实耗时、费用和模型表现未通过模拟测试测定。

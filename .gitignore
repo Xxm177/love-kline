@@ -24,5 +24,15 @@ Thumbs.db
 frontend/node_modules/
 frontend/dist/
 
-# uv
-uv.lock
+# Docs (personal study notes)
+docs/
+
+frontend/.npm-cache/
+frontend/*.tsbuildinfo
+.checks/
+frontend/dist-public/
+frontend/.public-build/
+*.zip
+.env.*
+!.env.example
+.claude/
