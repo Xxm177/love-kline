@@ -11,10 +11,17 @@
 <p align="center">
   <a href="https://love-kline.honedporcupine64.chatgpt.site"><strong>Try the live demo</strong></a> ·
   <a href="https://github.com/Xxm177/love-kline/archive/refs/heads/master.zip">Download ZIP</a> ·
+  <a href="./guides/ai-review.md">Set up AI review</a> ·
   <a href="#development">Developer guide</a>
 </p>
 
-**First visit?** The demo opens in Chinese. Select **English** at the top right, then **Try a sample**. Choose **Next story** to explore three fictional conversations. No account required. The demo analyzes your chat in your browser.
+**First visit?** Select **English** at the top right, then **Try a sample**. Use **Next story** to explore three fictional conversations.
+
+| Choose a mode | How to start | Cost and privacy |
+| --- | --- | --- |
+| [Online demo](https://love-kline.honedporcupine64.chatgpt.site) | Open in a browser. No sign-in. | Free. Your browser analyzes the chat. |
+| Offline chart | Extract the ZIP and open `心动曲线.html`. | Free. Works without internet access. |
+| [AI review on Windows](./guides/ai-review.md) | Run `开启AI精读.cmd` with your own DeepSeek API key. | DeepSeek charges by usage. Only messages you confirm go to the model. |
 
 ![A fictional ten-day conversation. Selecting the May 19 peak reveals a message about wanting to meet every weekend.](./assets/readme/line-en.jpg)
 
@@ -23,8 +30,6 @@
 1. **Paste a conversation** or drag a TXT or LOG file into the box. You can also choose **Import file**. Importing a file replaces the current draft.
 2. **Select Chart my chat.** Click a peak or dip to revisit a message from that point. Use **Next** for another highlight, or open **Messages** to see each score and the reason behind it.
 3. **Explore and save.** Switch to **Candles** to see the highs and lows within each period. **Save card** creates a PNG without names or message text. **Edit chat** keeps your draft. **Clear** removes the chat and results from the page.
-
-**Prefer to work offline?** Extract the ZIP and open `心动曲线.html` in a recent version of Edge or Chrome. The standalone page works without installation, internet access or an API key.
 
 Switch between **English** and **中文** at any time. The interface, new samples and export labels follow your selection. The original messages stay in their own language, and you keep your results and zoom position. The browser remembers your language preference when storage is available.
 
@@ -126,11 +131,9 @@ Enjoyed the chart? Give [Love Kline](https://github.com/Xxm177/love-kline) a ⭐
 
 ## Optional AI review
 
-The public demo runs locally in your browser. On Windows, you can also start a local service that asks DeepSeek to score individual messages. This requires internet access and your own API key. Usage may incur charges.
+**[Windows walkthrough with screenshots](./guides/ai-review.md)** covers installing uv, creating a DeepSeek API key, checking the preview, estimating costs and fixing common startup issues.
 
-1. Extract the full project or the Windows sharing bundle. Double-click `开启AI精读.cmd` and leave the launcher window open. Paste your chat into the page it opens and generate a local chart first.
-2. Select **AI review**. The preview removes sender labels and tries to mask phone numbers, email addresses, links, names and addresses. **Automatic masking can miss private details.** Check each line and make sure you have permission to share it. You can edit the text while keeping one message per line in the original order.
-3. Select **Send and analyze** only when ready. The local service receives the preview and timestamps. It sends just the message text and sequence numbers to DeepSeek. Edits affect the AI scores. The chart still shows the original messages held in your browser.
+The public demo and standalone HTML use local scoring. The Windows launcher adds an optional second score for each message. Check the preview for any private details before choosing **Send and analyze**. You can close the preview without sending anything to DeepSeek.
 
 AI explanations and Excel labels are in Chinese. For timestamped chats, the three-sheet Excel export uses the submitted version. Undated chats export to a CSV containing the original messages.
 
