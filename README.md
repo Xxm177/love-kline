@@ -1,124 +1,216 @@
-# 心动曲线 · Love Kline
+<h1 align="center">💗 Love Kline · 心动曲线</h1>
 
-**[打开免费体验版](https://love-kline.honedporcupine64.chatgpt.site)**。建议用电脑打开，无需注册，聊天只在当前设备上处理。点「邀请朋友」复制的链接不会附带聊天和结果。点「给点反馈」可选择感受并复制，手动发给邀请你的人。
+<p align="center">
+  <strong>English</strong> · <a href="./README.zh-CN.md">简体中文</a>
+</p>
 
-**双击「心动曲线.html」即可开始。** 用新版 Edge 或 Chrome 打开，无需安装、联网或填写密钥。点「试试示例」可直接体验三段虚构故事。
+<p align="center">
+  Which message turned the conversation around? Chart your chat, then click a peak to revisit the words behind it.
+</p>
 
-点右上角「English」或「中文」切换语言。首页、示例、结果、图表和导出的卡片、CSV 都支持中英文。切换时会保留当前的聊天原文、结果和图表位置。浏览器允许时会记住语言偏好，不保存聊天。本机可选的 AI 精读理由和 Excel 内容仍用中文。
+<p align="center">
+  <a href="https://love-kline.honedporcupine64.chatgpt.site"><strong>Try the live demo</strong></a> ·
+  <a href="https://github.com/Xxm177/love-kline/archive/refs/heads/master.zip">Download ZIP</a> ·
+  <a href="#development">Developer guide</a>
+</p>
 
-## 把聊天放进来
+**First visit?** The demo opens in Chinese. Select **English** at the top right, then **Try a sample**. Choose **Next story** to explore three fictional conversations. No account required. The demo analyzes your chat in your browser.
 
-**手机微信粘贴含图片的聊天时，可能只有部分文字。** 点「核对末尾」查看最后一句，缺少的部分可用「手动粘贴下一段」追加。建议用电脑粘贴长记录或导入 TXT。网页只能处理剪贴板提供的内容，无法找回微信未复制的文字，也不会识别图片内的文字。
+![A fictional ten-day conversation. Selecting the May 19 peak reveals a message about wanting to meet every weekend.](./assets/readme/line-en.jpg)
 
+## Chart your own chat
 
-1. 在微信或 QQ 里复制聊天文字，回来点「一键粘贴」。浏览器不允许自动读取时，电脑点输入框按 Ctrl+V（Mac 用 ⌘+V），手机点「手动粘贴」再长按输入框选「粘贴」，也可以用输入法的剪贴板。手机上点「手动粘贴下一段」会出现一个新空框，前面的内容会保留。用输入法填好后，如果出现「添加到末尾」，点一下即可。
-2. 也可以把 TXT 或 LOG 文件拖进去，或点「导入文件」。重新选文件会替换当前内容。支持 UTF-8（含 BOM）、GBK/GB18030 和带 BOM 的 UTF-16，单次最多 10 MiB、20 万条消息。大文件建议分段。
-3. 点「生成心动曲线」。试试点图上的不同位置、换一句心动瞬间、切换 K 线，或展开「逐句看看」。点「修改聊天」可回到原文，点「清空退出」会清空本次页面内容。
+1. **Paste a conversation** or drag a TXT or LOG file into the box. You can also choose **Import file**. Importing a file replaces the current draft.
+2. **Select Chart my chat.** Click a peak or dip to revisit a message from that point. Use **Next** for another highlight, or open **Messages** to see each score and the reason behind it.
+3. **Explore and save.** Switch to **Candles** to see the highs and lows within each period. **Save card** creates a PNG without names or message text. **Edit chat** keeps your draft. **Clear** removes the chat and results from the page.
 
-可以直接贴中文、英文或中英混聊。没有日期时每行写一句，带昵称也可以。
+**Prefer to work offline?** Extract the ZIP and open `心动曲线.html` in a recent version of Edge or Chrome. The standalone page works without installation, internet access or an API key.
 
-    布丁：今天加班，有点累
-    年糕：辛苦啦，等你回来吃饭
-    Alex: Are you home safe?
-    布丁：到家了，Good night!
+Switch between **English** and **中文** at any time. The interface, new samples and export labels follow your selection. The original messages stay in their own language, and you keep your results and zoom position. The browser remembers your language preference when storage is available.
 
-微信转发中如果有两层昵称和时间，会优先使用原消息的作者和时间。图片和聊天一起复制时，网页会尝试在纯文本、富文本和文本文件中找对话。若系统只交给网页一张图片，网页无法从中还原聊天。请打开合并转发的记录，选中里面的文字复制，或导入 TXT。
+## What can I paste?
 
-英文导出记录支持常见的 12 小时制和 24 小时制。日期顺序会参考同一份记录中能区分月份与日期的例子。无法区分时，年份在末尾的日期默认按月、日、年读取，两位数年份按 20xx 处理。
+English, Chinese or both in the same conversation. Without dates, use one message per line. Names are optional. Try copying these four lines.
 
-    [8:15 PM, 5/24/25] Alex: I miss you!
-    5/24/25, 8:17 PM - Sam: Me too.
+```text
+Sam: Long day. Finally heading home.
+Jamie: 辛苦啦，给你留了热汤。
+Sam: Home safe! You're the best.
+Jamie: Good night ❤️
+```
 
-微信复制出来的昵称、时间和正文可以各占一行，直接粘贴即可。图片和动画表情保留文字标记，不会打开图片文件。
+**On a phone, WeChat can leave out messages when you copy a chat with photos.** Use **Check end** to verify the last line, then **Paste next part** to add anything missing. For long chats, a desktop browser or a TXT file works best.
 
-    布丁
-    2026年6月7日 9:15
-    早安
+<details>
+<summary>Timestamped exports and forwarded WeChat conversations</summary>
 
-    年糕
-    2026年6月7日 9:16
-    [动画表情] 早呀
+Common English exports can use a 12-hour or 24-hour clock. Love Kline checks other dates in the same chat to infer month and day order. If the order is still ambiguous and the year comes last, it assumes month/day/year. Two-digit years are read as 20xx.
 
-也支持微信合并转发的日期分隔线和常见的导出格式。
+```text
+[8:15 PM, 5/24/25] Alex: I miss you!
+5/24/25, 8:17 PM - Sam: Me too.
+```
 
-    ————— 2025年6月1日 —————
-    布丁 09:03
-    我拍了楼下的猫
-    09:04 年糕：好可爱
+WeChat often puts the name, timestamp and message on separate lines. For nested forwards, Love Kline tries to use the original sender and time.
 
-    2025-06-01 08:00 布丁：早安
-    年糕  2025-06-01 08:02
-    早上好
-    记得带伞
+```text
+Sam
+2026年6月7日 9:15
+Good morning!
 
-    2025-06-01 08:05 布丁
-    好的，出门啦
+Jamie
+2026年6月7日 9:16
+[动画表情] 早呀
+```
 
-完整时间按先后排序，同一时间保留原顺序。缺少日期时用消息顺序画图。格式混杂可能导致部分行无法识别，页面会显示跳过数。导入仅支持文本，不直接读取微信数据库、截图或语音。
+Date headings, sender-first records and timestamp-first records also work.
 
-## 怎么看
+```text
+————— 2025年6月1日 —————
+Sam 09:03
+I found the bakery cat!
+09:04 Jamie: So cute!
+```
 
-- 本机版根据中英文关键词、表情和部分否定表达估计语气，反话和上下文可能判断错。每句从 −5 到 +5，曲线表示累计值。分数受聊天数量影响，只适合娱乐。
-- 在曲线或 K 线上滚动鼠标滚轮，以指针所在位置为中心缩放。按住左键左右拖动查看不同片段，点「看全部」还原。手机可以用加减按钮缩放和手指横拖。
-- 跨日记录按天显示，单日或缺少日期时按消息顺序显示，较长记录分段呈现。每段 K 线记录首个累计值、最高值、最低值和末值。只有一条消息时，从上一段的末值起画，第一条从 0 起画。
-- 下方量柱的高度表示该段已评分的消息条数，颜色跟随 K 线。红色升温，绿色降温，灰色持平。均线取最近 5 和 10 个区间。放大后可拖动查看其他区间。
-- 「保存心动卡片」生成 PNG，不包含昵称和原文。卡片可包含日期、消息量和统计信息。明细中的 CSV 含原文，请自行妥善保管。精读模式下，带时间的记录还可保存三张工作表的 Excel，内容为精读时提交的版本。
+```text
+2025-06-01 08:00 Sam: Morning!
+Jamie  2025-06-01 08:02
+Good morning!
+Remember your umbrella.
 
-## 可选的 AI 精读
+2025-06-01 08:05 Sam
+Got it, heading out.
+```
 
-Windows 用户可以先双击「开启AI精读.cmd」，在自动打开的页面里粘贴聊天。该页面默认仍用本机分析。点击结果页的「AI 精读」，检查处理后的文字，再决定是否发送。精读需要可用的 DeepSeek 密钥和网络，可能产生费用。
+Complete timestamps put messages in chronological order. Ties keep their original order. If dates are missing, the chart follows the pasted order. Mixed formats can leave some lines unreadable. The results page shows how many were skipped.
 
-- 优先使用当前目录的 Python 环境或本机原项目的环境。没有可用环境时，需要先安装 uv，首次运行会下载锁定的依赖。使用期间保留启动窗口。
-- 启动器支持本次输入密钥。若发现原项目配置，会先询问是否沿用，直接回车可以跳过。也可以用环境变量或项目的 .env 文件设置 DEEPSEEK_API_KEY。模型由 DEEPSEEK_MODEL 控制，默认用 [DeepSeek 官方调用示例](https://api-docs.deepseek.com/zh-cn/) 中的 deepseek-flash，按[官方说明](https://api-docs.deepseek.com/zh-cn/guides/thinking_mode/)关闭思考模式。
-- 精读预览会去掉发送者栏，尽力遮盖电话、邮箱、网址和部分昵称、地址。自动遮盖并不完整，发送前请核对并确认有权分享。文字按行对应原消息，可以改字，避免删行或调换顺序。预览编辑会影响本次评分，页面回看仍显示本机原文。
-- 确认后，精读服务接收预览文字及时间。没有日期时，内部统一使用占位时间保持顺序，不在页面显示。只有正文和序号发给 DeepSeek。默认离线分析不会调用这些接口。
-- 服务在单个进程中保存任务，匿名会话隔离，结束后约 30 分钟清理。可取消或删除，浏览器退出时也会尝试删除。关闭服务会清空本机任务。已经发给第三方的请求无法撤回，数据处理取决于该服务。已保存的下载文件和系统剪贴板需自行管理。
-- 默认每批最多 50 条、16,000 字符。全局最多同时调用模型 5 次，设置 60 秒请求超时，缺项最多自动重试一次。部分失败显示未评分数，允许只补评缺失项。未评分不参与累计、均分或中性统计。全部失败时仍可查看本机版。
-- 同时处理最多 2 个异步任务，另有 4 个等待位，同一会话最多 2 个活跃任务。服务重启后旧任务不可取回。多进程或对外开放需另行配置共享任务存储、身份验证及用量限制。
+</details>
 
-## 开发与复测
+<details>
+<summary>Missing text, image-only pastes and file limits</summary>
 
-项目使用 Python 3.13 以上、Vue 3、TypeScript、Vite 及 Node.js 24。修改前端后，以下命令会生成 frontend/dist 和根目录的单文件版。
+- If the browser blocks the **Paste** button, click the text box and press Ctrl+V or ⌘+V. On phones, choose **Paste manually** and hold the text box to paste, or use your keyboard's clipboard. If **Add to chat** appears, select it to append the next part.
+- When a selection contains photos, the app looks for a fuller conversation in plain text, rich text or a text file on the clipboard. Photos and stickers appear as text markers. If the clipboard supplies only a bitmap, open the forwarded chat and select the text inside it. The app cannot recover text that WeChat never copied.
+- Each import supports up to 10 MiB and 200,000 messages. Supported encodings include UTF-8 with or without a BOM, GBK/GB18030 and UTF-16 with a BOM. Split larger chats into sections. Screenshots, voice notes and chat databases cannot be imported directly.
 
-    cd frontend
-    npm ci
-    npm test
-    npm run build
-    cd ..
-    uv sync --locked
-    uv run --frozen python -m unittest discover -s tests
-    uv run --frozen python launch.py --check
+</details>
 
-要复测完整的浏览器操作，需要 Chrome 及 Node 可加载的 Playwright。浏览器测试自动启动和关闭本机服务，只用合成数据并替换所有模型请求。检查文件位于 .checks 目录。
+## Read the chart
 
-    uv run --frozen python tests/run_browser.py
+Local scoring uses English and Chinese keywords, emoji and some negations. Each message adds **−5 to +5 points** to a running total. Select a point to see a message from that part of the conversation.
 
-公开体验版只包含浏览器本机分析。进入 frontend 后运行以下命令，构建并测试电脑和手机布局。只需发布生成的 frontend/dist-public/index.html。测试使用虚构对话，覆盖剪贴板权限被拒、图文混合、连续粘贴和 K 线量柱颜色。
+**A flat line can mean the app missed an inside joke.** Everyday small talk and sarcasm can score zero, and longer chats have more chances to move the line. Treat the chart as a playful way to revisit a conversation. It cannot tell you how someone feels about you.
 
-    npm run build:public
-    npm run test:public
-    node tests/language.cjs
+- **Zoom and pan.** Scroll over the point you want to inspect, then drag left or right. On a phone, zoom with the plus and minus buttons and drag with a finger. **Show all** brings back the full chart.
+- **Time and volume.** Chats spanning several days are grouped by day. Single-day and undated chats follow message order. Long chats can be grouped into intervals. Taller bars mean more scored messages. Red means warmer, green means cooler and gray means flat.
 
-执行下列命令可以重新打包。分享包只收录离线页面、可选启动器、服务源码和依赖清单。不打包环境密钥、虚拟环境或测试记录。
+<details>
+<summary>Candlesticks, moving averages and volume</summary>
 
-    python make_release.py
+<img src="./assets/readme/candles-en.jpg" width="670" alt="Daily candlesticks, moving averages over five and ten periods, and color-coded message volume for the sample conversation">
 
-使用 Docker 时，执行 docker compose up --build，打开 [本机页面](http://127.0.0.1:3000/)。前端代理将 /api 转发给容器内的 backend:8000。也可以运行 uv run --frozen uvicorn app.main:app 配合前端的 npm run dev，本机开发代理默认连接 127.0.0.1:8000。
+Each candle shows the first, highest, lowest and final cumulative score for a period. A single-message candle starts at the previous close, or zero for the first message. The moving averages use the last 5 and 10 closing scores. Volume bars follow the candle colors.
 
-可在本机服务的 /docs 查看 API。原接口和 /api 前缀都可用。异步任务需要保留同一会话的 Cookie。
+</details>
 
-| 接口 | 用途 |
+## Privacy and sharing
+
+| Action | What it includes |
 | --- | --- |
-| GET /health | 检查本地配置是否存在，不校验真实密钥有效性 |
-| POST /upload | 解析有时间的聊天文本，返回数量及跳过数 |
-| POST /analyze | 单句精读 |
-| POST /kline | 由已有评分生成关系指数和日 K 线 |
-| POST /generate-kline | 同步精读 |
-| POST /generate-kline-async | 提交异步任务 |
-| GET /task/{id}?summary=true&scores=true | 返回进度、汇总和不含原文的逐句分数 |
-| GET /task/{id}/messages?page=1&page_size=100 | 按页读取明细 |
-| POST /task/{id}/retry | 仅补评缺失项 |
-| DELETE /task/{id} | 取消并删除任务 |
-| GET /task/{id}/export 或 POST /export | 导出三张工作表的 Excel |
+| Live demo or offline analysis | Your browser processes the text. The app does not upload or persist the conversation. |
+| Invite or Feedback | An invitation contains just the site link. You choose whether to copy feedback and send it yourself. |
+| Save card | The PNG includes the chart and statistics such as dates and message counts. It omits names and messages. |
+| Save CSV with messages | The CSV includes original names and messages. Review it carefully before sharing. |
 
-网页先在浏览器里解析并处理文本。直接调用服务接口会将提交的数据交给服务端，请勿在接口测试时提交私人聊天。真实耗时、费用和模型表现未通过模拟测试测定。
+Enjoyed the chart? Give [Love Kline](https://github.com/Xxm177/love-kline) a ⭐ **Star** at the top of the repository. When reporting an import problem, please use a fictional example to protect both people's privacy.
+
+## Optional AI review
+
+The public demo runs locally in your browser. On Windows, you can also start a local service that asks DeepSeek to score individual messages. This requires internet access and your own API key. Usage may incur charges.
+
+1. Extract the full project or the Windows sharing bundle. Double-click `开启AI精读.cmd` and leave the launcher window open. Paste your chat into the page it opens and generate a local chart first.
+2. Select **AI review**. The preview removes sender labels and tries to mask phone numbers, email addresses, links, names and addresses. **Automatic masking can miss private details.** Check each line and make sure you have permission to share it. You can edit the text while keeping one message per line in the original order.
+3. Select **Send and analyze** only when ready. The local service receives the preview and timestamps. It sends just the message text and sequence numbers to DeepSeek. Edits affect the AI scores. The chart still shows the original messages held in your browser.
+
+AI explanations and Excel labels are in Chinese. For timestamped chats, the three-sheet Excel export uses the submitted version. Undated chats export to a CSV containing the original messages.
+
+<details>
+<summary>Setup, API keys, cleanup and task limits</summary>
+
+- The launcher checks for a Python environment in the project and in the original local installation. If neither is available, install [uv](https://docs.astral.sh/uv/). The first run downloads the locked dependencies.
+- Enter a key for the current session or use `DEEPSEEK_API_KEY` in the environment or a local `.env` file. If an earlier configuration is detected, the launcher asks before reusing it. Press Enter to skip it. Keep API keys out of Git. The default `DEEPSEEK_MODEL` is `deepseek-flash` with [thinking mode](https://api-docs.deepseek.com/guides/thinking_mode/) disabled.
+- For undated messages the service uses a placeholder timestamp to preserve order. The UI hides it. Tasks live in one local process, isolated by anonymous session, and expire about 30 minutes after completion. You can cancel or delete them sooner. The browser also attempts deletion when you leave the page. Stopping the service clears its tasks.
+- Deleting a local task cannot recall a request already sent to DeepSeek. The provider's data practices apply. Downloaded files and clipboard contents stay under your control.
+- Batches default to 50 messages and at most 16,000 characters. The service allows up to five simultaneous model calls with a 60-second timeout per request. Missing items get at most one automatic retry. You can retry just the missing scores. Unscored messages are excluded from totals, averages and neutral counts. Local results remain available if the AI request fails.
+- At most two asynchronous jobs run at once, with four waiting slots and two active jobs per session. A public or multi-process deployment needs shared task storage, authentication and usage limits.
+
+</details>
+
+## Development
+
+The frontend uses Vue 3, TypeScript and Vite with Node.js 24. The optional Python service requires Python 3.13 or later and uv. Start each workflow from the repository root.
+
+<details>
+<summary>Build the standalone page, public demo and Windows bundle</summary>
+
+Build the standalone page first. This installs the frontend dependencies and generates `frontend/dist` and `心动曲线.html` in the repository root.
+
+```sh
+cd frontend
+npm ci
+npm test
+npm run build
+cd ..
+```
+
+For the browser-only demo, publish just `frontend/dist-public/index.html`. The browser checks need Chrome and Playwright available to Node. They use fictional chats to test desktop and mobile layouts, mixed text and image pastes, and language switching.
+
+```sh
+cd frontend
+npm run build:public
+npm run test:public
+node tests/language.cjs
+node tests/paste-parts.cjs
+cd ..
+```
+
+Run `python make_release.py` at the root to package the offline page, optional launcher, service source and dependency manifests. The bundle excludes keys, virtual environments and test records.
+
+</details>
+
+<details>
+<summary>Run the local service, tests and Docker</summary>
+
+```sh
+uv sync --locked
+uv run --frozen python -m unittest discover -s tests
+uv run --frozen python launch.py --check
+uv run --frozen python tests/run_browser.py
+```
+
+The final check requires Chrome and Playwright. It starts and stops the service, mocks model calls and writes test output to `.checks`. These tests do not measure real model latency, fees or quality.
+
+For Docker, run `docker compose up --build` from the root and open the [local app](http://127.0.0.1:3000/). The frontend proxies `/api` to `backend:8000`. For local development, run `uv run --frozen uvicorn app.main:app` and then `npm run dev` in `frontend`. Vite forwards API requests to `127.0.0.1:8000`.
+
+</details>
+
+<details>
+<summary>Local API reference</summary>
+
+Visit `/docs` on the local service for the interactive reference. Routes work with or without the `/api` prefix. Keep the same session cookie for asynchronous jobs. Calling these endpoints directly sends your input to the service, so test with fictional data.
+
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /health` | Check whether a key is configured. This does not validate the key. |
+| `POST /upload` | Parse timestamped text and return message and skipped counts |
+| `POST /analyze` | Score one message |
+| `POST /kline` | Generate the relationship index and daily candles from scores |
+| `POST /generate-kline` | Run a synchronous analysis |
+| `POST /generate-kline-async` | Start an asynchronous job |
+| `GET /task/{id}?summary=true&scores=true` | Get progress, a summary and scores without message text |
+| `GET /task/{id}/messages?page=1&page_size=100` | Read one page of messages |
+| `POST /task/{id}/retry` | Retry only unscored messages |
+| `DELETE /task/{id}` | Cancel and delete a task |
+| `GET /task/{id}/export` or `POST /export` | Export a three-sheet Excel workbook |
+
+</details>
