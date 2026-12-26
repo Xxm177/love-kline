@@ -11,17 +11,25 @@ const candles = ref(false)
 const hovered = ref(-1)
 const limit = ref(0)
 const offset = ref(0)
-const count = computed(() => limit.value || props.bars.length)
-const start = computed(() => limit.value ? offset.value : 0)
+const dragging = ref(false)
+const total = computed(() => props.bars.length)
+const minimum = computed(() => total.value > 2 ? 2 : 1)
+const count = computed(() => Math.min(total.value, limit.value || total.value))
+const start = computed(() => Math.min(offset.value, total.value - count.value))
+const end = computed(() => start.value + count.value)
 const plotted = computed(() => displayBars(props.bars))
-const data = computed(() => plotted.value.slice(start.value, start.value + count.value))
-const current = computed(() => plotted.value[hovered.value < 0 ? props.active : hovered.value])
+const data = computed(() => plotted.value.slice(start.value, end.value))
+const inView = (i:number) => i >= start.value && i < end.value
+const focus = computed(() => inView(hovered.value) ? hovered.value :
+  inView(props.active) ? props.active : start.value + Math.floor(count.value / 2))
+const current = computed(() => plotted.value[focus.value])
 const observer = new ResizeObserver(([e]) => { width.value = Math.max(245, Math.floor(e.contentRect.width)) })
 onMounted(() => { if (box.value) observer.observe(box.value) })
 onUnmounted(() => observer.disconnect())
-watch(() => props.bars, () => { hovered.value = -1; limit.value = 0; offset.value = 0 })
+watch(() => props.bars, reset)
 watch(() => props.active, n => {
-  if (n < start.value || n >= start.value + count.value) offset.value = Math.max(0,n-count.value+1)
+  if (n < start.value) offset.value = n
+  else if (n >= end.value) offset.value = n - count.value + 1
 })
 const drawing = computed(() => {
   const points = data.value
@@ -74,18 +82,96 @@ const drawing = computed(() => {
     body:Math.min(25, step*size*0.52) }
 })
 const mark = computed(() => {
-  const i = (hovered.value < 0 ? props.active : hovered.value) - start.value
-  if (i<0 || i>=data.value.length) return null
-  return {x:drawing.value.x(i), y:drawing.value.y(data.value[i].close)}
+  const i = focus.value - start.value
+  const plot = drawing.value
+  const dot = plot.dots[Math.floor(i / plot.size)]
+  // Merged bars are painted at their group's center, with its last close.
+  return {x:dot.i === i ? dot.x : plot.x(i), y:plot.y(data.value[i].close)}
 })
-function nearest(e: MouseEvent) {
+function position(e: MouseEvent) {
   const r = chart.value!.getBoundingClientRect()
-  const ratio = ((e.clientX-r.left)*width.value/r.width - drawing.value.left)/(width.value-drawing.value.left-20)
-  return start.value + Math.min(data.value.length-1, Math.max(0, Math.floor(ratio*data.value.length)))
+  const left = drawing.value.left * r.width / width.value
+  const span = Math.max(1, r.width - left - 20 * r.width / width.value)
+  return {span, ratio:Math.max(0, Math.min(1, (e.clientX-r.left-left) / span))}
 }
-function zoom() {
-  limit.value = limit.value ? 0 : 30
-  offset.value = Math.max(0, Math.min(props.active-15, props.bars.length-30))
+function slot(ratio:number, size:number) {
+  return Math.min(size - 1, Math.floor(ratio * size))
+}
+function nearest(e: MouseEvent) {
+  const index = slot(position(e).ratio, count.value)
+  const dot = drawing.value.dots[Math.floor(index / drawing.value.size)]
+  return start.value + dot.i
+}
+
+function setWindow(size:number, first:number) {
+  limit.value = size < total.value ? size : 0
+  offset.value = Math.max(0, Math.min(total.value - size, Math.round(first)))
+  hovered.value = -1
+}
+function zoom(inward:boolean, ratio?:number) {
+  const size = inward ? Math.max(minimum.value, Math.floor(count.value * 0.75))
+    : Math.min(total.value, Math.ceil(count.value / 0.75))
+  // The pointer must stay over the same interval, even from three bars to two.
+  const shift = ratio === undefined ? (count.value - size) / 2 :
+    slot(ratio, count.value) - slot(ratio, size)
+  setWindow(size, start.value + shift)
+}
+let scroll = 0
+function wheel(e:WheelEvent) {
+  if (gesture || e.ctrlKey || e.metaKey || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return
+  const inward = e.deltaY < 0
+  if (inward ? count.value <= minimum.value : count.value >= total.value) return
+  e.preventDefault()
+  // Group tiny, high-frequency trackpad deltas without slowing a mouse wheel.
+  const delta = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 260 : 1)
+  scroll = Math.sign(delta) === Math.sign(scroll) ? scroll + delta : delta
+  if (Math.abs(scroll) < 28) return
+  scroll = 0
+  zoom(inward, position(e).ratio)
+  hovered.value = nearest(e)
+}
+
+let gesture: {id:number; x:number; y:number; span:number; size:number; first:number} | undefined
+let suppressClick = false
+function begin(e:PointerEvent) {
+  if (!e.isPrimary || e.button !== 0) return
+  suppressClick = false
+  if (total.value < 2) return
+  const {span, ratio} = position(e)
+  // At full extent, dragging opens a detail window under the pointer.
+  const size = limit.value || Math.max(minimum.value, Math.floor(total.value * 0.6))
+  gesture = { id:e.pointerId, x:e.clientX, y:e.clientY, span, size,
+    first:start.value + (count.value - size) * ratio }
+  chart.value!.setPointerCapture(e.pointerId)
+}
+function move(e:PointerEvent) {
+  if (!gesture) {
+    if (e.pointerType !== 'touch') hovered.value = nearest(e)
+    return
+  }
+  if (gesture.id !== e.pointerId) return
+  const dx = e.clientX - gesture.x
+  if (!dragging.value) {
+    if (Math.abs(dx) < 5) return
+    if (e.pointerType === 'touch' && Math.abs(dx) < Math.abs(e.clientY - gesture.y)) return
+    dragging.value = true
+    suppressClick = true
+  }
+  setWindow(gesture.size, gesture.first - dx / gesture.span * gesture.size)
+  hovered.value = nearest(e)
+}
+function finish(e:PointerEvent) {
+  if (gesture?.id !== e.pointerId) return
+  gesture = undefined
+  dragging.value = false
+  if (e.pointerType === 'touch' || e.type === 'pointercancel') hovered.value = -1
+}
+function reset() {
+  gesture = undefined
+  dragging.value = false
+  suppressClick = false
+  scroll = 0
+  setWindow(total.value, 0)
 }
 function imageSource() {
   return new XMLSerializer().serializeToString(chart.value!)
@@ -102,10 +188,12 @@ defineExpose({imageSource})
         <button :aria-pressed="candles" @click="candles=true">K 线</button>
       </div>
     </div>
-    <div ref="box" class="chart-area">
+    <div ref="box" class="chart-area" :class="{movable:total>1,dragging}">
       <svg ref="chart" xmlns="http://www.w3.org/2000/svg" role="img" :aria-label="'累计走势。' + current.label + '，累计 ' + current.close"
         :viewBox="'0 0 '+width+' 260'" font-family="Arial, sans-serif" font-size="12" width="100%" height="260"
-        @click="emit('select', nearest($event))" @mousemove="hovered=nearest($event)" @mouseleave="hovered=-1">
+        @pointerdown="begin" @pointermove="move" @pointerleave="hovered=-1" @pointerup="finish"
+        @pointercancel="finish" @lostpointercapture="finish" @wheel="wheel"
+        @click="!suppressClick && emit('select', nearest($event))">
         <defs>
           <linearGradient id="pinkFill" x1="0" x2="0" y1="0" y2="1">
             <stop stop-color="#ff8790" stop-opacity=".46"/><stop offset="1" stop-color="#ffb6bd" stop-opacity=".06"/>
@@ -144,14 +232,20 @@ defineExpose({imageSource})
         <text v-for="p in drawing.ticks" :key="p.x" :x="p.x" y="251" text-anchor="middle" fill="#826e69">{{ p.short }}</text>
       </svg>
     </div>
-    <div v-if="bars.length>36" class="row zoom">
-      <button class="link" @click="zoom">{{ limit ? '看全部' : '放大看 30 段' }}</button>
-      <input v-if="limit" type="range" aria-label="平移图表" v-model.number="offset" min="0" :max="bars.length-limit"/>
+    <div v-if="total>1" class="row zoom" role="group" aria-label="图表缩放">
+      <span class="small extent">{{ start+1 }}–{{ end }} / {{ total }} {{ days ? '天' : '段' }}</span>
+      <input v-if="limit" type="range" aria-label="平移图表" v-model.number="offset" min="0" :max="total-count"/>
+      <span v-else class="small hint">滚轮缩放 · 按住左右拖动</span>
+      <div class="row scale">
+        <button aria-label="缩小" title="缩小" :disabled="!limit" @click="zoom(false)">−</button>
+        <button aria-label="放大" title="放大" :disabled="count<=minimum" @click="zoom(true)">+</button>
+        <button class="reset" :disabled="!limit" @click="reset">看全部</button>
+      </div>
     </div>
     <div class="readout row">
-      <button aria-label="前一个点" :disabled="active<=0" @click="emit('select',active-1)"><Icon name="next" class="back"/></button>
+      <button aria-label="前一个点" :disabled="focus<=0" @click="emit('select',focus-1)"><Icon name="next" class="back"/></button>
       <span>{{ current.label }} · 累计 <b>{{ signed(current.close) }}</b> · {{ current.volume }} 条</span>
-      <button aria-label="后一个点" :disabled="active>=bars.length-1" @click="emit('select',active+1)"><Icon name="next"/></button>
+      <button aria-label="后一个点" :disabled="focus>=total-1" @click="emit('select',focus+1)"><Icon name="next"/></button>
     </div>
     <p v-if="candles" class="small">开 {{ current.open }}　高 {{ current.high }}　低 {{ current.low }}　收 {{ current.close }}　<span style="color:#9f6208">━ 5 段均线</span>　<span style="color:#7860a1">━ 10 段均线</span></p>
     <div class="volume-legend small">
@@ -163,6 +257,18 @@ defineExpose({imageSource})
 </template>
 
 <style scoped>
+.chart-area{touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none}
+.movable{cursor:grab}.dragging{cursor:grabbing}
+.zoom{justify-content:space-between;gap:10px;margin-top:6px}
+.zoom input{min-width:0;cursor:ew-resize}
+.extent{font-variant-numeric:tabular-nums}
+.scale{gap:4px}
+.scale button{height:34px;min-height:34px;min-width:36px;color:var(--deep);font-size:20px;background:#fff3ef;border-radius:10px}
+.scale .reset{padding:0 10px;font-size:13px}
+.scale button:disabled{color:var(--muted);background:#f6f2ef;opacity:.75}
+.scale button:hover:not(:disabled){background:#ffe2db}
+@media(max-width:960px),(pointer:coarse){.hint{display:none}.scale button{min-height:40px}}
+@media(max-width:460px){.zoom input{display:none}.zoom{flex-wrap:wrap;gap:4px}.extent{font-size:12px}}
 .volume-legend{display:flex;align-items:center;flex-wrap:wrap;gap:2px 12px;margin:4px 0}
 .volume-legend span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .volume-legend i{width:9px;height:9px;border-radius:2px}

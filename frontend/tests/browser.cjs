@@ -53,6 +53,7 @@ async function main() {
 
     await page.goto(pathToFileURL(resolve('心动曲线.html')).href)
     await require('./clipboard.cjs')(page)
+    await require('./charts.cjs')(page)
     await checkLayout([320,375,390,540,768,1024,1366])
     const splitChat='青团\n2026年6月7日 9:05\n早呀\n\n汤圆\n2026年6月7日 9:05\n[动画表情] 早\n\n青团\n2026年6月7日 9:06\n[图片] 测试.jpg'
     for(const mode of ['paste','file']) {

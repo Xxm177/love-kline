@@ -3,6 +3,7 @@ import { computed, ref, onMounted, onUnmounted, nextTick } from 'vue'
 import Icon from './Icon.vue'
 import Friends from './Friends.vue'
 import { decodeChat } from '../local'
+import { imageOnly, pastedText, readClipboard, readStringItems } from '../clipboard'
 const publicMode = import.meta.env.MODE === 'public'
 
 const props = defineProps<{busy: boolean; error: string}>()
@@ -116,27 +117,20 @@ function extraInput(event:Event) {
   // Some mobile keyboards deliver an input event without any clipboard data.
   if ((event as InputEvent).inputType==='insertFromPaste') void append(field.value)
 }
-// Parse rich text in an inert template. Never put clipboard nodes in the page.
-function plainText(html:string) {
-  if(!html) return ''
-  const template=document.createElement('template')
-  template.innerHTML=html
-  const fragment=template.content
-  fragment.querySelectorAll('style,script,noscript,iframe,object,svg,template,head,[hidden],[aria-hidden=true]').forEach(node=>node.remove())
-  fragment.querySelectorAll('br').forEach(node=>node.replaceWith('\n'))
-  fragment.querySelectorAll('img').forEach(img=>img.replaceWith(img.alt || ''))
-  fragment.querySelectorAll('div,p,li,tr,section,article,blockquote,pre').forEach(node=>node.append('\n'))
-  return (fragment.textContent || '').replace(/\u00a0/g,' ').replace(/\n{3,}/g,'\n\n').trim()
-}
-function clipboardText(plain:string, html:string) {
-  if (!html || (!touch && plain.trim())) return plain
-  const rich=plainText(html)
-  if (!plain.trim()) return rich
-  // Only recover missing lines from HTML when it starts with the same text.
-  const short=plain.replace(/\s+/g,'').replace(/(?:…|\.\.\.)$/,'')
-  const full=rich.replace(/\s+/g,'')
-  if (short && full.startsWith(short) && (full.length>short.length || (!plain.includes('\n') && rich.includes('\n')))) return rich
-  return plain
+const imageHint = '剪贴板里没有可读文字。请打开微信合并转发的聊天记录，选中里面的对话再复制，或导入 TXT 文件。'
+async function recoverText(ticket: number, data: DataTransfer, trusted: boolean) {
+  const current = () => alive && !blocked.value && pasteRequest === ticket && !document.querySelector('dialog[open]')
+  const fromEvent = await readStringItems(data)
+  if (!current()) return
+  if (fromEvent.trim() && !imageOnly(fromEvent)) return append(fromEvent)
+  if (trusted) {
+    try {
+      const recovered = navigator.clipboard ? await readClipboard(navigator.clipboard) : ''
+      if (!current()) return
+      if (recovered.trim() && !imageOnly(recovered)) return append(recovered)
+    } catch { /* The user can still paste manually. */ }
+  }
+  if (current()) hint.value = imageHint
 }
 function waitForNativePaste() {
   // Some WebViews hide the clipboard payload but still insert it natively.
@@ -149,9 +143,21 @@ function pasteOnPage(event: ClipboardEvent) {
   if (blocked.value || event.defaultPrevented || document.querySelector('dialog[open]')) return
   const data=event.clipboardData
   if (!data) { if(touch) waitForNativePaste(); return }
-  const text=data.getData('text/plain') || data.getData('text')
-  const value=clipboardText(text,data.getData('text/html'))
+  const value=pastedText(data)
   const field=box.value
+  const files=Array.from(data.files || [])
+  if (imageOnly(value) || (!value.trim() && files.length)) {
+    event.preventDefault()
+    const file=files.find(f=>/\.(txt|log)$/i.test(f.name) || f.type==='text/plain')
+    if (file) { void loadFile(file,true); return }
+    pasteHelp.value=''
+    hint.value='正在查找聊天文字…'
+    const ticket=++pasteRequest
+    // Some clients give Ctrl+V a bitmap but make the original text
+    // available to the asynchronous clipboard API on the same gesture.
+    void recoverText(ticket,data,event.isTrusted)
+    return
+  }
   // Some chat apps provide both an image and text for a single copy.
   if (value.trim()) {
     if (isInvitation(value)) { event.preventDefault(); return }
@@ -165,7 +171,7 @@ function pasteOnPage(event: ClipboardEvent) {
       const atEnd=field.selectionStart===field.value.length
       const separate=atEnd && !!field.value.trim() && !/[\r\n]\s*$/.test(field.value) && !/^\s*[\r\n]/.test(value)
       // Preserve normal caret and undo behaviour on ordinary system paste.
-      if (!separate && event.isTrusted && value===text && !data.files.length) return
+      if (!separate && event.isTrusted && !files.length && value===data.getData('text/plain')) return
       event.preventDefault()
       field.setRangeText((separate ? '\n' : '')+value,field.selectionStart,field.selectionEnd,'end')
       if (atEnd) field.scrollTop=field.scrollHeight
@@ -175,29 +181,7 @@ function pasteOnPage(event: ClipboardEvent) {
     }
     event.preventDefault()
     void append(value)
-  } else if (data.files.length) {
-    event.preventDefault()
-    const file = Array.from(data.files).find(f=>/\.(txt|log)$/i.test(f.name) || f.type==='text/plain')
-    if (file) void loadFile(file,true)
-    else {
-      pasteRequest++
-      pasteHelp.value=''
-      hint.value='只收到了图片。请复制聊天文字，或导入 TXT 文件。'
-    }
   } else if (touch) waitForNativePaste()
-}
-async function readRich(clipboard:Clipboard) {
-  const values:string[]=[]
-  for(const item of await clipboard.read()) {
-    const part=async(type:string)=>{
-      if(!item.types.includes(type)) return ''
-      try {return await (await item.getType(type)).text()} catch {return ''}
-    }
-    const text=await part('text/plain')
-    const value=clipboardText(text, touch || !text.trim() ? await part('text/html') : '')
-    if (value.trim()) values.push(value)
-  }
-  return values.join('\n')
 }
 async function paste(manual=false) {
   if (blocked.value) return
@@ -228,15 +212,10 @@ async function paste(manual=false) {
   try {
     const clipboard=navigator.clipboard
     if (!clipboard) return unavailable()
-    let value=''
-    if (touch && typeof clipboard.read==='function') {
-      try { value=await readRich(clipboard) }
-      catch(err) { if ((err as Error)?.name==='NotAllowedError') return unavailable() }
-    }
-    if (!value.trim() && clipboard.readText && current()) value=await clipboard.readText()
-    if (!touch && !value.trim() && typeof clipboard.read==='function' && current()) value=await readRich(clipboard)
+    const value=await readClipboard(clipboard)
     if (!current()) return
-    if (value.trim()) await append(value)
+    if (imageOnly(value)) { hint.value=imageHint; pasteHelp.value='' }
+    else if (value.trim()) await append(value)
     else pasteHelp.value='未读到文字，请先复制聊天。'+manualHint
   } catch {
     // The input stays editable even while a permission prompt is pending.
@@ -279,7 +258,7 @@ function start() {
         <textarea v-show="!adding" id="talk" ref="box" v-model="draft" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" translate="no"
           :readonly="blocked" @input="edited" @keydown.ctrl.enter.prevent="start"
           @keydown.meta.enter.prevent="start" aria-describedby="input-state"
-          :placeholder="dragging ? '松手就能导入' : touch ? '长按这里，选择「粘贴」' : '在这里按 ' + shortcut + ' 粘贴聊天，或拖入 TXT 文件…'"></textarea>
+          :placeholder="dragging ? '松手就能导入' : touch ? '长按这里粘贴，中英文都可以' : '按 ' + shortcut + ' 粘贴中英文聊天，或拖入 TXT 文件…'"></textarea>
         <div v-if="adding" class="subline row between">已保留 {{ draft.length.toLocaleString() }} 字符</div>
         <div v-else class="subline row between">
           <span class="ellipsis">{{ fileName ? fileName + ' · ' : '' }}{{ hasText ? draft.length.toLocaleString() + ' 字符' : '不用整理格式，几句话也能玩' }}</span>

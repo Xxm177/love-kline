@@ -114,6 +114,7 @@ async function check(browser, url, mobile, wechat=false) {
 
     await load()
     await require('./clipboard.cjs')(page,mobile)
+    if (!mobile) await require('./charts.cjs')(page)
     await click('试试示例')
     await page.locator('blockquote').waitFor()
     await checkState()

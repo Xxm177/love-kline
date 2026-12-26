@@ -35,6 +35,54 @@ module.exports=async function checkClipboard(page, mobile=false) {
   await page.locator('.details > button').click()
   assert.equal(await page.locator('.msg').count(),2)
   await click('清空退出')
+  await paste({plain:'Alex: [图片] pic.jpg',html:'<p>Kate: Good night!</p><p>Alex: <img></p><p>Alex: Love you!</p>',image:true})
+  assert.equal(await field.inputValue(),'Kate: Good night!\nAlex: [图片]\nAlex: Love you!')
+  await click('清空')
+  await field.evaluate(el=>{
+    const data=new DataTransfer()
+    data.items.add(new File(['fake'],'preview.png',{type:'image/png'}))
+    data.items.add('Alex: I love you\nSam: Good night!','text/plain')
+    Object.defineProperty(data,'getData',{value:()=>''})
+    el.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}))
+  })
+  await page.waitForFunction(()=>document.querySelector('#talk').value==='Alex: I love you\nSam: Good night!')
+  await click('清空')
+  // The clipboard may offer a filename in plain text but the full thread in HTML.
+  const html='<div>Alex: I miss you</div><div><img src="https://example.invalid/image.jpg"></div><div>果冻：我也是</div>'
+  const mixed='Alex: I miss you\n[图片]\n果冻：我也是'
+  await paste({plain:'[图片] 微信图片_001.jpg',html,image:true})
+  assert.equal(await field.inputValue(),mixed)
+  await click('生成心动曲线')
+  await page.locator('.details > button').click()
+  assert.equal(await page.locator('.msg').count(),3)
+  assert.match(await page.locator('.msg').first().innerText(),/I miss you/)
+  assert.match(await page.locator('.msg').last().innerText(),/我也是/)
+  await click('清空退出')
+  await page.evaluate(html=>{
+    navigator.clipboard.readText=async()=>'[图片]'
+    navigator.clipboard.read=async()=>[{
+      types:['image/png','text/plain','text/html'],
+      getType:async type=>new Blob([type==='text/html'?html:'[图片]'])
+    }]
+  },html)
+  await click('一键粘贴')
+  await page.waitForFunction(s=>document.querySelector('#talk').value===s,mixed)
+  await click('清空')
+  // Synthetic nested forwards, each with the same outer forwarding time.
+  const thread=Array.from({length:48},(_,i)=>{
+    const author=i%2?'Lin':'可乐'
+    const words=i%3===0?'[图片] 2025-07-06_092200.jpg':i%3===1?'I miss you!':'晚安'
+    return '转发人\n2025年7月6日 21:31\n'+author+' 2025年7月6日 18:'+String(i).padStart(2,'0')+' '+words
+  }).join('\n\n')
+  await paste({plain:thread,image:true})
+  await click('生成心动曲线')
+  await page.locator('.details > button').click()
+  const rows=page.locator('.msg')
+  assert.equal(await rows.count(),48)
+  assert.match(await rows.nth(1).innerText(),/18:01\s*Lin\s*I miss you!/)
+  assert.match(await rows.last().innerText(),/18:47\s*Lin\s*晚安/)
+  assert.doesNotMatch(await page.locator('.details').innerText(),/转发人|21:31/)
+  await click('清空退出')
   await page.evaluate(()=>{
     navigator.clipboard.read=window.originalRichRead
     navigator.clipboard.readText=async()=>{throw new DOMException('permission denied','NotAllowedError')}

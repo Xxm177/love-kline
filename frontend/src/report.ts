@@ -54,7 +54,7 @@ export function summarize(rows: Row[]) {
   rows.forEach((row, i) => {
     const { sender, score, time, dimension } = row
     if (sender) speakers.set(sender, (speakers.get(sender) || 0) + 1)
-    if (/哈{2,}|嘻嘻|笑死|😂|🤣/.test(row.message)) laughs++
+    if (/哈{2,}|嘻嘻|笑死|😂|🤣|\b(?:(?:ha){2,}h?|lol+|lmao|rofl)\b/i.test(row.message)) laughs++
     if (score === null) { skipped++; return }
     total += score
     if (score > 0) positive++

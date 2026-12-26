@@ -104,6 +104,35 @@ test('WeChat nickname, Chinese timestamp and body on separate lines', () => {
   }
 })
 
+test('forwarded WeChat records use original authors, dates and bodies without counting the wrapper', () => {
+  const first = '中转站\n2025年6月8日 21:40\n小 圆 2025年6月7日 9:18 明天见！'
+  const second = '中转站\n2025年6月8日 21:40\n布丁\u00a02025年6月7日\u200b 9：16：30　要去看海吗？\n我带相机'
+  const third = '中转站\n2025年6月8日 21:40\n小 圆 2025年6月7日 9:18 [动画表情] 好呀'
+  for (const joiner of ['\n', '\n\n', '\n \n']) {
+    const text = [first, second, third].join(joiner).replaceAll('\n', '\r\n')
+    assert.deepEqual(parseChat(text), { messages: [
+      {time:'2025-06-07 09:16:30',sender:'布丁',message:'要去看海吗？\n我带相机'},
+      {time:'2025-06-07 09:18',sender:'小 圆',message:'明天见！'},
+      {time:'2025-06-07 09:18',sender:'小 圆',message:'[动画表情] 好呀'},
+    ], skipped:0, undated:false })
+  }
+})
+
+test('one-line forwards can be nested and mix with regular split WeChat records', () => {
+  const {messages, skipped} = parseChat([
+    '传话筒 2025年5月8日 22:16 年糕 2025年5月7日 09:05 今天 10:30 见',
+    '阿梨 2025年5月7日 09:06   太好了',
+    '年糕\n2025年5月7日 09:07\n[图片] 照片.jpg',
+    '年糕 2025年5月7日 09:08：新地址：https://example.org/a',
+    '阿梨 2025年5月7日 09:09 小熊 2025年2月30日 11:00 日期例子',
+  ].join('\n'))
+  assert.equal(skipped,0)
+  assert.deepEqual(messages.map(row=>[row.sender,row.time.slice(11),row.message]),[
+    ['年糕','09:05','今天 10:30 见'],['阿梨','09:06','太好了'],['年糕','09:07','[图片] 照片.jpg'],
+    ['年糕','09:08','新地址：https://example.org/a'],['阿梨','09:09','小熊 2025年2月30日 11:00 日期例子'],
+  ])
+})
+
 test('split timestamps validate dates and allow adjacent inline exports', () => {
   const {messages,skipped} = parseChat('甲\n2026年2月29日 09:00\n不计入\n乙：\n2026年3月1日 9：05\n你好\n2026-03-01 9:05 甲：你先休息会儿')
   assert.equal(skipped,2)

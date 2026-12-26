@@ -30,6 +30,9 @@ docs/
 frontend/.npm-cache/
 frontend/*.tsbuildinfo
 .checks/
+.codex-attachments/
+心动曲线-宣传片*/
+心动曲线-手机体验.png
 frontend/dist-public/
 frontend/.public-build/
 *.zip
