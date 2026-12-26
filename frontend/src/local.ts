@@ -37,13 +37,25 @@ const divider = /^[-—─_=–]{3,}$/
 const timestampOnly = new RegExp('^' + stamp + '$')
 const mediaTag = /(?:\[(?:图片|照片|图像|photo|image|picture)\]|<media omitted>|【图片】|\uFFFC)/i
 const mediaFilename = /^(?:(?:\[(?:图片|照片|图像|photo|image|picture)\]|【图片】)\s*)?[^:：\n]{1,256}\.(?:png|jpe?g|gif|webp|bmp|heic|avif)$/i
+// WeChat sometimes includes a weekday or a time-of-day word on copied headers.
+const datedClock = /^(.*?\d{4}[-/.年]\d{1,2}[-/.月]\d{1,2}日?)\s*(?:(?:星期|周)[一二三四五六日天]\s*)?(凌晨|早上|上午|中午|下午|晚上)\s*(\d{1,2})[:：](\d{2})/
+function normalizeClock(line: string) {
+  if (!datedLine.test(line) || !/凌晨|早上|上午|中午|下午|晚上/.test(line)) return line
+  return line.replace(datedClock, (match, head, period, h, minute) => {
+    let hour = Number(h)
+    if (hour > 23) return match
+    if (hour < 12 && /下午|晚上/.test(period)) hour += 12
+    if (hour === 12 && /凌晨|上午/.test(period)) hour = 0
+    return head + ' ' + hour + ':' + minute
+  })
+}
 
 // Delay one physical line so a separate WeChat name and timestamp become
 // one header before either can be treated as a message or preamble.
 function* chatLines(text: string): Generator<string> {
   let previous: string | undefined
   for (const [raw] of text.matchAll(/[^\r\n\u2028\u2029]*(?:\r\n?|[\n\u2028\u2029]|$)/g)) {
-    const line = raw.replace(/[\u200B\u200E\u200F\uFEFF]/g, '').trim()
+    const line = normalizeClock(raw.replace(/[\u200B\u200E\u200F\uFEFF]/g, '').trim())
     if (previous && /^\d{4}/.test(line) && previous.length <= 129) {
       const sender = previous.replace(/[：:]$/, '').trim()
       if (timestampOnly.test(line) && sender && !/[：:]/.test(sender) &&
@@ -225,13 +237,19 @@ export function parseChat(text: string): { messages: Chat[]; skipped: number; un
         pending = entry
         if (entry.message) parts.push(entry.message)
       }
-    } else if (invalidSection) {
+    } else if (invalidSection && (nameClock.test(line) || clockPrefix.test(line) || !/^[^：:]{1,64}[：:](?!\/\/)\s*\S/.test(line))) {
       skipped++
     } else if (pending && exportMode && !parts.length) {
       // The first line below a dated header is the message, even when it
       // contains a colon (for example a URL or "Dinner: 7 pm").
       parts.push(line)
     } else {
+      // A fresh, explicitly labeled paste can follow a damaged date header.
+      // Don't discard the rest of the conversation or reuse the invalid date.
+      if (invalidSection) {
+        invalidSection = false
+        exportMode = false
+      }
       const entry = parsePasteLine(line, day)
       if (!entry) {
         if (parts.length) finishBody()

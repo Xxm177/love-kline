@@ -240,3 +240,22 @@ test('10,000 short messages are handled without changing order or counts', () =>
   assert.equal(rows[9999].sender, '乙')
   assert.equal(rows[9999].dimension, '幽默')
 })
+
+test('WeChat mobile time labels and subsequent pastes survive a broken header', () => {
+  const rows = parseChat('Milo\n2026年5月19日 星期二 下午 1:14\n[图片]\nRae 2026年5月19日 上午9:00 Good morning')
+  assert.deepEqual(rows.messages.map(r=>[r.time,r.message]),[
+    ['2026-05-19 09:00','Good morning'],['2026-05-19 13:14','[图片]']
+  ])
+  const added = parseChat('Milo 2026年2月31日 09:30\n旧的残行\n\nRae: First message\nMilo：第二句\nLast line')
+  assert.deepEqual(added.messages.map(r=>r.message), ['First message','第二句','Last line'])
+  assert.equal(added.skipped,2)
+})
+
+test('all English samples use the same timestamps as the matching Chinese story', () => {
+  for (const n of [0, 1, 2]) {
+    const result = parseChat(example(n,true))
+    assert.equal(result.skipped,0)
+    assert.ok(result.messages.every(row=>row.message && row.message!=='undefined' && /[A-Za-z]/.test(row.message)))
+    assert.deepEqual(result.messages.map(row=>row.time),parseChat(example(n)).messages.map(row=>row.time))
+  }
+})

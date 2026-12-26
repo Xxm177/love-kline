@@ -29,11 +29,46 @@ const stories = [
     ['18:20|我过啦！！！', '18:21|太厉害了！快下楼，火锅和我都在等你'],
   ],
 ]
-export function example(index: number) {
+const english = [
+  [
+  'I saw a ginger cat after work!','Haha, outside the bakery again?','Yep. Got a photo this time. [Image]',
+    "Good morning! You've got this.","I might be working late.",
+    'You always ignore me.','I’m angry.',
+    'Sorry, my phone died.','Have you eaten? We can talk later.',"You're the best.",
+    'Beach on Saturday?',"It's a date!",
+    'Might rain tomorrow.','Maybe another day.','Whatever.',
+    'Guess what? The sky’s clear!',"I'll pick you up. Bring your camera.",'I miss you. Hurry!',
+    'Look at this! Our beach photo.','Haha, the wind turned you into a dandelion.','Got a print for your wallet.',
+    'Still thinking about that beach.','Me too.','I want to see you even more.',
+    'Know why I keep asking you to the beach?','The sea salt ice cream?','Because I love you. I want to see you every weekend.'
+  ],
+  [
+    "Guess what I got!", "Concert tickets?",
+    "Two of them! Pretty good, right?", "You're the best. Tea is on me!",
+    "Working late again today.", "Long day. Want me to meet you at the station?",
+    "Why do you always change plans at the last minute?", "I didn't mean to.",
+    "Sorry to keep you waiting.", "It's okay, the last song was worth it.",
+    "Haha, that duet was so out of tune.", "The whole row started singing with us!", "Let's take singing lessons together.",
+    "Got a photo of the stars on our way out.", "Beautiful! I'll get the tickets next time."
+  ],
+  [
+    "You up? My thesis defense is today.", "I'm so nervous I want to run away.",
+    "You've got this! Hot pot after?", "I believe in you. Don't worry.",
+    "I just got out. I think I messed up.", "I'm here. Take your time.",
+    "Still busy?", "Why won't you reply?", "Whatever.",
+    "Sorry, I was in a meeting.", "I'm here now. Sending a hug.",
+    "I passed!!!", "Proud of you! Come down, your hot pot and I are waiting."
+  ],
+]
+
+export function example(index: number, inEnglish = false) {
   let count = 0
   return stories[index % stories.length].flatMap((day, i) => day.map(line => {
     const [time, words] = line.split('|')
+    const position = count++
+    const body = inEnglish ? english[index % english.length][position] : words
+    const name = inEnglish ? (position % 2 ? ' Jamie: ' : ' Sam: ') : (position % 2 ? ' 年糕：' : ' 布丁：')
     return '2026-05-' + String(10 + i).padStart(2, '0') + ' ' + time
-      + (count++ % 2 ? ' 年糕：' : ' 布丁：') + words
+      + name + body
   })).join('\n')
 }

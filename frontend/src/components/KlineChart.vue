@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
 import Icon from './Icon.vue'
-import { direction, displayBars, mergeBars, movement, signed, type Bar } from '../report'
+import { direction, displayBars, mergeBars, movement, reportText, signed, type Bar } from '../report'
+import { en, t } from '../i18n'
 const props = defineProps<{bars:Bar[]; days:boolean; active:number}>()
 const emit = defineEmits<{select:[index:number]}>()
 const box = ref<HTMLElement>()
@@ -23,6 +24,11 @@ const inView = (i:number) => i >= start.value && i < end.value
 const focus = computed(() => inView(hovered.value) ? hovered.value :
   inView(props.active) ? props.active : start.value + Math.floor(count.value / 2))
 const current = computed(() => plotted.value[focus.value])
+const pointLabel = computed(() => {
+  const text = current.value.label
+  return en.value && !props.days ? text.replace(/^第 (.+) 条$/, '#$1') : text
+})
+const volumeText = (n:number) => n + t(' 条', n === 1 ? ' message' : ' messages')
 const observer = new ResizeObserver(([e]) => { width.value = Math.max(245, Math.floor(e.contentRect.width)) })
 onMounted(() => { if (box.value) observer.observe(box.value) })
 onUnmounted(() => observer.disconnect())
@@ -182,14 +188,14 @@ defineExpose({imageSource})
 <template>
   <section class="paper chart-panel">
     <div class="row between">
-      <h2 class="section-title"><Icon name="chart"/>心动走势</h2>
+      <h2 class="section-title"><Icon name="chart"/>{{t('心动走势','Trend')}}</h2>
       <div class="segment">
-        <button :aria-pressed="!candles" @click="candles=false">曲线</button>
-        <button :aria-pressed="candles" @click="candles=true">K 线</button>
+        <button :aria-pressed="!candles" @click="candles=false">{{t('曲线','Line')}}</button>
+        <button :aria-pressed="candles" @click="candles=true">{{t('K 线','Candles')}}</button>
       </div>
     </div>
     <div ref="box" class="chart-area" :class="{movable:total>1,dragging}">
-      <svg ref="chart" xmlns="http://www.w3.org/2000/svg" role="img" :aria-label="'累计走势。' + current.label + '，累计 ' + current.close"
+      <svg ref="chart" xmlns="http://www.w3.org/2000/svg" role="img" :aria-label="t('累计走势。','Running score. ') + pointLabel + t('，累计 ', ' · Total ') + current.close"
         :viewBox="'0 0 '+width+' 260'" font-family="Arial, sans-serif" font-size="12" width="100%" height="260"
         @pointerdown="begin" @pointermove="move" @pointerleave="hovered=-1" @pointerup="finish"
         @pointercancel="finish" @lostpointercapture="finish" @wheel="wheel"
@@ -228,31 +234,36 @@ defineExpose({imageSource})
         </g>
         <rect v-for="p in drawing.dots" :key="'v'+p.i" class="volume-bar" :x="p.x-drawing.body/2"
           :y="232-Math.max(2,p.volume*23/drawing.maxVolume)" :height="Math.max(2,p.volume*23/drawing.maxVolume)"
-          :width="drawing.body" rx="2" :fill="p.color"><title>{{p.title}} · {{p.volume}} 条</title></rect>
+          :width="drawing.body" rx="2" :fill="p.color"><title>{{reportText(p.title,en)}} · {{volumeText(p.volume)}}</title></rect>
         <text v-for="p in drawing.ticks" :key="p.x" :x="p.x" y="251" text-anchor="middle" fill="#826e69">{{ p.short }}</text>
       </svg>
     </div>
-    <div v-if="total>1" class="row zoom" role="group" aria-label="图表缩放">
-      <span class="small extent">{{ start+1 }}–{{ end }} / {{ total }} {{ days ? '天' : '段' }}</span>
-      <input v-if="limit" type="range" aria-label="平移图表" v-model.number="offset" min="0" :max="total-count"/>
-      <span v-else class="small hint">滚轮缩放 · 按住左右拖动</span>
+    <div v-if="total>1" class="row zoom" role="group" :aria-label="t('图表缩放','Chart zoom')">
+      <span class="small extent">{{ start+1 }}–{{ end }} / {{ total }} {{ days ? t('天','days') : t('段','points') }}</span>
+      <input v-if="limit" type="range" :aria-label="t('平移图表','Pan chart')" v-model.number="offset" min="0" :max="total-count"/>
+      <span v-else class="small hint">{{t('滚轮缩放 · 按住左右拖动','Scroll to zoom · Drag to pan')}}</span>
       <div class="row scale">
-        <button aria-label="缩小" title="缩小" :disabled="!limit" @click="zoom(false)">−</button>
-        <button aria-label="放大" title="放大" :disabled="count<=minimum" @click="zoom(true)">+</button>
-        <button class="reset" :disabled="!limit" @click="reset">看全部</button>
+        <button :aria-label="t('缩小','Zoom out')" :title="t('缩小','Zoom out')" :disabled="!limit" @click="zoom(false)">−</button>
+        <button :aria-label="t('放大','Zoom in')" :title="t('放大','Zoom in')" :disabled="count<=minimum" @click="zoom(true)">+</button>
+        <button class="reset" :disabled="!limit" @click="reset">{{t('看全部','Show all')}}</button>
       </div>
     </div>
     <div class="readout row">
-      <button aria-label="前一个点" :disabled="focus<=0" @click="emit('select',focus-1)"><Icon name="next" class="back"/></button>
-      <span>{{ current.label }} · 累计 <b>{{ signed(current.close) }}</b> · {{ current.volume }} 条</span>
-      <button aria-label="后一个点" :disabled="focus>=total-1" @click="emit('select',focus+1)"><Icon name="next"/></button>
+      <button :aria-label="t('前一个点','Previous point')" :disabled="focus<=0" @click="emit('select',focus-1)"><Icon name="next" class="back"/></button>
+      <span>{{ pointLabel }} · {{t('累计','Total')}} <b>{{ signed(current.close) }}</b> · {{ volumeText(current.volume) }}</span>
+      <button :aria-label="t('后一个点','Next point')" :disabled="focus>=total-1" @click="emit('select',focus+1)"><Icon name="next"/></button>
     </div>
-    <p v-if="candles" class="small">开 {{ current.open }}　高 {{ current.high }}　低 {{ current.low }}　收 {{ current.close }}　<span style="color:#9f6208">━ 5 段均线</span>　<span style="color:#7860a1">━ 10 段均线</span></p>
+    <p v-if="candles" class="small candle-values">
+      <span>{{t('开','Open')}} {{ current.open }}</span><span>{{t('高','High')}} {{ current.high }}</span>
+      <span>{{t('低','Low')}} {{ current.low }}</span><span>{{t('收','Close')}} {{ current.close }}</span>
+      <span style="color:#9f6208">━ {{t('5 段均线','5-point average')}}</span><span style="color:#7860a1">━ {{t('10 段均线','10-point average')}}</span>
+    </p>
     <div class="volume-legend small">
-      <span>柱高为已评分条数</span>
-      <span v-for="m in movement" :key="m.title"><i :style="{backgroundColor:m.color}"/>{{m.title}}</span>
+      <span>{{t('柱高为已评分条数','Bar height shows messages scored')}}</span>
+      <span v-for="m in movement" :key="m.title"><i :style="{backgroundColor:m.color}"/>{{reportText(m.title,en)}}</span>
     </div>
-    <p class="small">按{{ days ? '聊天日' : '消息顺序' }}累计，{{ drawing.size>1 ? '相邻点已合并，可放大。' : '点一点，回看当时的对话。' }}</p>
+    <p v-if="en" class="small">Scores add up {{days?'day by day':'as the chat goes on'}}. {{drawing.size>1?'Zoom in to separate grouped points.':'Select a point to revisit the conversation.'}}</p>
+    <p v-else class="small">按{{ days ? '聊天日' : '消息顺序' }}累计，{{ drawing.size>1 ? '相邻点已合并，可放大。' : '点一点，回看当时的对话。' }}</p>
   </section>
 </template>
 
@@ -262,14 +273,19 @@ defineExpose({imageSource})
 .zoom{justify-content:space-between;gap:10px;margin-top:6px}
 .zoom input{min-width:0;cursor:ew-resize}
 .extent{font-variant-numeric:tabular-nums}
+.readout{text-align:center}
 .scale{gap:4px}
 .scale button{height:34px;min-height:34px;min-width:36px;color:var(--deep);font-size:20px;background:#fff3ef;border-radius:10px}
 .scale .reset{padding:0 10px;font-size:13px}
 .scale button:disabled{color:var(--muted);background:#f6f2ef;opacity:.75}
 .scale button:hover:not(:disabled){background:#ffe2db}
 @media(max-width:960px),(pointer:coarse){.hint{display:none}.scale button{min-height:40px}}
-@media(max-width:460px){.zoom input{display:none}.zoom{flex-wrap:wrap;gap:4px}.extent{font-size:12px}}
-.volume-legend{display:flex;align-items:center;flex-wrap:wrap;gap:2px 12px;margin:4px 0}
+@media(max-width:460px){.zoom input{display:none}.zoom{flex-wrap:wrap;gap:4px}.extent{font-size:12px}
+  .segment:lang(en) button{padding:0 10px}
+  .scale:lang(en) .reset{padding:0 7px}
+  .volume-legend:lang(en) span:first-child{width:100%}
+}
+.volume-legend,.candle-values{display:flex;align-items:center;flex-wrap:wrap;gap:2px 12px;margin:4px 0}
 .volume-legend span{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
 .volume-legend i{width:9px;height:9px;border-radius:2px}
 </style>

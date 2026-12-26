@@ -1,6 +1,7 @@
 import {ref, shallowRef, nextTick, onUnmounted} from 'vue'
 import LocalWorker from './worker?worker&inline'
 import {example} from './examples'
+import { en } from './i18n'
 import type {Row} from './local'
 
 export function useChat(beforeReset?: () => void) {
@@ -19,7 +20,7 @@ export function useChat(beforeReset?: () => void) {
   function analyze(demo=false) {
     if (busy.value) return
     if(demo) {
-      draft.value = example(story++)
+      draft.value = example(story++, en.value)
       filename.value = ''
     }
     error.value = ''

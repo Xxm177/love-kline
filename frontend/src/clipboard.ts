@@ -1,13 +1,32 @@
 // WeChat can expose the same selection as a bitmap, an image filename in
 // text/plain, and a conversation in text/html. Don't treat the first as final.
-const marker = /(?:\[(?:图片|图像|照片|image|photo|picture)\]|【图片】|<image>|<图片>|\uFFFC)/gi
-const imageFile = /^(?:(?:(?:file:\/\/\/|[a-z]:[\\/]).{0,400}|[^\s:：\\/]{1,256})\.(?:jpe?g|png|bmp|gif|webp|heic|avif)(?:\?[^\s]*)?|data:image\/[^,]+,.*)$/i
+const marker = /(?:\[(?:图片|图像|照片|image|photo|picture)\]|【图片】|<image>|<图片>|<media omitted>|\uFFFC)/gi
+const hasImageMarker = new RegExp(marker.source,'i')
+const imageFile = /^(?:(?:(?:file:\/\/\/|[a-z]:[\\/]|\/).{0,400}|[^\s:：\\/]{1,256})\.(?:jpe?g|png|bmp|gif|webp|heic|avif)(?:\?[^\s]*)?|data:image\/[^,]+,.*)$/i
+const stamp = /^(?:[^：:]{1,128}\s+)?\d{4}[-/.年]\d{1,2}[-/.月]\d{1,2}日?\s+\d{1,2}[:：]\d{2}(?:[:：]\d{2})?\s*/
+const stampOnly = /^\d{4}[-/.年]\d{1,2}[-/.月]\d{1,2}日?\s+\d{1,2}[:：]\d{2}(?:[:：]\d{2})?$/
+const speaker = /^[^：:]{1,128}[：:]\s*/
+
+function attachment(row: string) {
+  const text = row.replace(marker, '').trim()
+  return !text || imageFile.test(text)
+}
 
 export function imageOnly(value: string) {
-  return !!value.trim() && value.split(/\r?\n/).every(row => {
-    const body = row.replace(marker, '').trim()
-    return !body || imageFile.test(body)
-  })
+  if (!value || !(hasImageMarker.test(value) || /data:image\/|\.(?:jpe?g|png|bmp|gif|webp|heic|avif)(?:\?|[\s\u200b\ufeff]|$)/i.test(value))) return false
+  const rows = value.replace(/[\u200b\ufeff]/g,'').split(/[\r\n\u2028\u2029]+/).map(s=>s.trim()).filter(Boolean)
+  let found = false
+  for (let i=0; i<rows.length; i++) {
+    const row = rows[i]
+    // WeChat can give us only the sender, timestamp and attachment in
+    // text/plain, even when the full conversation is also available.
+    if (row.length<=128 && !/[：:]/.test(row) && stampOnly.test(rows[i+1] || '')) continue
+    const body = row.replace(stamp,'').replace(speaker,'')
+    if (!body) continue
+    if (!attachment(row) && !attachment(body)) return false
+    found = true
+  }
+  return found
 }
 
 // Parse detached markup. Images, scripts and styles never enter the page,
@@ -45,10 +64,19 @@ function withoutImageNames(text: string) {
 }
 
 export function clipboardText(plain: string, html: string) {
-  if (!html) return plain
-  const rich = htmlText(html)
-  if (!rich || imageOnly(rich)) return plain.trim() || rich
+  return html ? preferFullText(plain, htmlText(html)) : plain
+}
+
+// These are alternative representations of a single paste. Don't concatenate
+// them, even if one contains only the first or last part of a conversation.
+export function preferFullText(plain: string, rich: string) {
+  if (!rich || rich===plain) return plain
+  if (imageOnly(rich)) return plain.trim() || rich
   if (!plain.trim() || imageOnly(plain)) return rich
+  // An unlabelled display name before a photo is ambiguous. Keep it as
+  // text on its own, but don't let it hide a full transcript in another format.
+  if (/^[^：:\r\n]{1,64}\s+/.test(plain) && !/[\r\n]/.test(plain) && hasImageMarker.test(plain) &&
+      attachment(plain.slice(plain.search(hasImageMarker))) && /[\r\n]/.test(rich)) return rich
   const short = comparable(withoutImageNames(plain))
   const full = comparable(withoutImageNames(rich))
   // A partial plain representation can also be the *last* message.
@@ -56,11 +84,23 @@ export function clipboardText(plain: string, html: string) {
     (!plain.includes('\n') && rich.includes('\n')) ||
     (full === short && rich.replace(marker,'').length < rich.length && plain.replace(marker,'') === plain))) return rich
   // An image filename can interrupt an otherwise matching conversation.
-  const lines = plain.split(/\r?\n/)
+  const lines = plain.split(/[\r\n\u2028\u2029]+/)
   const words = lines.filter(row => row.trim() && !imageOnly(row))
   if (words.length && words.length < lines.length) {
     const remaining = comparable(words.join(''))
     if (full.length > remaining.length && full.includes(remaining)) return rich
+  }
+  // Some WebViews omit the middle, others insert an ellipsis at the gap.
+  // Require *all* visible fragments in order so extra web UI is not preferred
+  // just because it is longer than the selected chat.
+  if (full.length>short.length && (lines.length>1 || /…|\.\.\./.test(short))) {
+    const pieces = words.flatMap(line=>comparable(withoutImageNames(line)).split(/…|\.\.\./)).filter(Boolean)
+    let from = 0
+    if (pieces.length && pieces.every(piece=>{
+      const at=full.indexOf(piece,from)
+      from=at+piece.length
+      return at>=0
+    })) return rich
   }
   return plain
 }
@@ -70,8 +110,8 @@ export function pastedText(data: DataTransfer) {
     try { return data.getData(type) || '' } catch { return '' }
   }
   const types = Array.from(data.types || [])
-  const part = (mime: string) => get(mime) || get(types.find(t => t.toLowerCase().startsWith(mime+';')) || mime)
-  return clipboardText(part('text/plain') || get('text'), part('text/html'))
+  const part = (mime: string) => get(mime) || get(types.find(t => t.toLowerCase().split(';')[0]===mime) || mime)
+  return clipboardText(part('text/plain') || get('text') || get('Text'), part('text/html'))
 }
 
 // Some desktop WebViews expose a string item alongside a bitmap even when
@@ -79,13 +119,14 @@ export function pastedText(data: DataTransfer) {
 export async function readStringItems(data: DataTransfer) {
   const items = Array.from(data.items || []).filter(i =>
     i.kind === 'string' && /^text\/(?:html|plain)(;|$)/i.test(i.type))
+  const types = items.map(item=>item.type.toLowerCase())
   const parts = await Promise.all(items.map(item=>new Promise<string>(resolve=>{
     const timeout = setTimeout(()=>resolve(''),500)
     try {
       item.getAsString(s=>{ clearTimeout(timeout); resolve(s) })
     } catch { clearTimeout(timeout); resolve('') }
   })))
-  const select = (key:string) => parts.filter((_,i)=>items[i].type.toLowerCase().startsWith(key)).join('\n')
+  const select = (key:string) => parts.filter((_,i)=>types[i].startsWith(key)).join('\n')
   return clipboardText(select('text/plain'),select('text/html'))
 }
 
@@ -110,12 +151,12 @@ export async function readClipboard(clipboard: Clipboard) {
     }
   }
   const rich = values.join('\n')
-  if (rich && !imageOnly(rich)) return rich
-  // WebViews sometimes expose text via readText but only images via read.
+  if (rich && !image && !hasImageMarker.test(rich) && !imageOnly(rich)) return rich
+  // WebViews sometimes expose a longer transcript via readText than read.
   if (typeof clipboard.readText === 'function') {
     try {
       const text = await clipboard.readText()
-      if (text.trim()) return text
+      if (text.trim()) return preferFullText(rich,text)
     } catch (error) {
       if (!image && !rich) throw error
     }
