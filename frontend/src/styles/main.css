@@ -76,6 +76,7 @@ dialog pre{white-space:pre-wrap;font-family:inherit}dialog pre,dialog textarea,s
 dialog textarea{min-height:164px;margin:14px 0;border:1px solid var(--line)}
 dialog .wide{margin-top:6px}
 .report{max-width:1000px;width:90%;margin:auto;padding:4px 0 40px}
+.report .privacy{text-wrap:balance}
 .toolbar{padding:0 0 12px;border-bottom:1px solid var(--line)}
 .toolbar .ai{border-radius:30px;color:var(--deep);min-height:44px}
 .progress{margin:15px 0;padding:15px 22px}

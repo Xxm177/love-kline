@@ -4,6 +4,7 @@ import SiteHeader from './components/SiteHeader.vue'
 import { en, t } from './i18n'
 import UploadArea from './components/UploadArea.vue'
 import AnalysisCards from './components/AnalysisCards.vue'
+import ReportActions from './components/ReportActions.vue'
 import Icon from './components/Icon.vue'
 import {useChat} from './useChat'
 
@@ -94,9 +95,9 @@ onUnmounted(()=>{window.removeEventListener('pagehide',leave);clearModal()})
     <AnalysisCards :rows="local" :sample="sample" :skipped="skipped" :filename="filename" task="" :thinking="false"
       @again="reset()" @preview="showCard"/>
     <div class="privacy">{{ t('按关键词判断语气，偶尔会读不懂反话。结果仅供娱乐。', 'For fun only. Keyword matching can miss sarcasm.') }}</div>
-    <div class="row feedback-bar">
+    <ReportActions>
       <button class="link" @click="open('feedback')"><Icon name="chat"/>{{ t('给点反馈', 'Feedback') }}</button>
-    </div>
+    </ReportActions>
   </main>
   <dialog ref="dialog" aria-labelledby="modal-title" @close="clearModal" @click.self="dialog?.close()">
     <section>
@@ -160,7 +161,6 @@ Jamie: I saved you some soup!</pre>
   </dialog>
 </template>
 <style scoped>
-.feedback-bar{justify-content:center;margin:8px 0}
 .copy-field{background:#fff4ef;padding:12px 14px;border-radius:12px;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text;font-size:16px;min-height:90px;line-height:1.35;resize:none}
 .choices{gap:8px;margin:12px 0;flex-wrap:wrap}
 .choices button{border:1px solid #ded3ca;border-radius:13px;flex:1;font-size:14px;padding:0 7px}

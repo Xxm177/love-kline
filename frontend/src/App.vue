@@ -4,6 +4,7 @@ import SiteHeader from './components/SiteHeader.vue'
 import { en, t } from './i18n'
 import UploadArea from './components/UploadArea.vue'
 import AnalysisCards from './components/AnalysisCards.vue'
+import ReportActions from './components/ReportActions.vue'
 import Icon from './components/Icon.vue'
 import { useChat } from './useChat'
 import type { Row } from './local'
@@ -136,6 +137,7 @@ onUnmounted(()=>{window.removeEventListener('pagehide',leave);leave()})
     <AnalysisCards :rows="visible" :sample="sample" :skipped="skipped" :filename="filename" :task="showingAI ? taskId : ''"
       :thinking="thinking" @retry="readAI(true)" @again="reset()"/>
     <div class="privacy">{{ showingAI ? t('精读由 DeepSeek 提供，可随时删除服务上的任务。','Powered by DeepSeek. Delete your task at any time.') : t('本机版按关键词判断语气，可能读不懂反话。','Local keyword matching may miss sarcasm.') }} {{ t('曲线仅供娱乐。','For fun only.') }}</div>
+    <ReportActions/>
   </main>
   <dialog ref="dialog" aria-labelledby="modal-title" @close="preview=''" @click.self="dialog?.close()">
     <section>
